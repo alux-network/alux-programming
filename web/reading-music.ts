@@ -30,6 +30,14 @@ function defaultStorage(kind: 'sessionStorage' | 'localStorage'): Pick<Storage, 
   return { getItem: () => null, setItem() {} };
 }
 
+/** Returns the volume the reader last chose, or `fallback`. */
+export function storedVolume(storage: Pick<Storage, 'getItem'>, fallback: number): number {
+  try {
+    const value = Number(storage.getItem('alux-reader-music-volume') ?? fallback);
+    return Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : fallback;
+  } catch { return fallback; }
+}
+
 /** Creates the reading-music controller and returns entry, toggle and teardown operations. */
 export function bindReadingMusic(options: ReadingMusicOptions) {
   const {
@@ -47,13 +55,6 @@ export function bindReadingMusic(options: ReadingMusicOptions) {
   let resumeConsumed = keepPlayingOnPageHide && audio.dataset.aluxMusicEntered === 'true';
   let noticeOpen = false;
   let noticeTimer: ReturnType<typeof setTimeout> | undefined;
-
-  const readVolume = () => {
-    try {
-      const value = Number(volumeStorage.getItem('alux-reader-music-volume') ?? audio.volume);
-      return Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : audio.volume;
-    } catch { return audio.volume; }
-  };
 
   const position = () => {
     try { return Number(positionStorage.getItem('alux-music-time')) || 0; } catch { return 0; }
@@ -140,7 +141,7 @@ export function bindReadingMusic(options: ReadingMusicOptions) {
     world = next;
     if (!shouldAutoplay()) audio.pause();
     if (!resumeConsumed) {
-      audio.volume = readVolume();
+      audio.volume = storedVolume(volumeStorage, audio.volume);
       resumeConsumed = true;
       if (keepPlayingOnPageHide) audio.dataset.aluxMusicEntered = 'true';
       const resume = position();

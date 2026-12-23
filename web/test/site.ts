@@ -152,10 +152,12 @@ export function verifySite(root: string, editions: Edition[]): string[] {
       const open = html.match(/<html lang="([^"]*)"[^>]*dir="([^"]*)"/);
       if (open?.[1] !== edition.lang) problems.push(`${where}: lang is ${open?.[1]}, expected ${edition.lang}`);
       if (open?.[2] !== (edition.rtl ? 'rtl' : 'ltr')) problems.push(`${where}: dir is ${open?.[2]}`);
+      // Every page opens the reader; toc.html is the plain contents for visitors without scripts.
+      if (page.file !== 'toc.html' && !html.includes('<script type="module" src="/reader.js">')) problems.push(`${where}: does not load the reader`);
       const title = html.match(/<title>([^<]*)<\/title>/)?.[1] ?? '';
-      // mdBook titles a page "<chapter> - <book>", and each edition's book is named readerName.
+      // An edition's first page is named readerName; the others are "<chapter> - <readerName>".
       const named = decode(title);
-      if (!named.startsWith(page.title)) problems.push(`${where}: title "${title}" does not name "${page.title}"`);
+      if (page.file === 'index.html' ? named !== readerName(edition.lang) : !named.startsWith(page.title)) problems.push(`${where}: title "${title}" does not name "${page.title}"`);
       if (page.title && !named.endsWith(readerName(edition.lang))) problems.push(`${where}: title "${title}" does not end with "${readerName(edition.lang)}"`);
 
       // Links and assets: external URLs and bare "#" are skipped, root-absolute ones resolve against

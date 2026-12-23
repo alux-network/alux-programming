@@ -1,6 +1,6 @@
-// Builds the site. mdBook renders every edition into book/html: the real world's pages and each
-// edition's book as JSON for the magic world (/magic/data/<lang>.json). Vite then adds the magic
-// world's React app (magic/index.html -> /magic/), /real.js (the real world's title link) and
+// Builds the site. mdBook renders every edition into book/html: its pages (theme/index.hbs) and each
+// edition's book as JSON (/magic/data/<lang>.json). Vite then adds the reader app that presents
+// both worlds, loaded by mdBook's pages as /reader.js and by magic/index.html under /magic/, and
 // public/. In dev, Vite serves the app from source and book/html as it is, rebuilding the book
 // when its sources change.
 import { createReadStream, existsSync, statSync } from 'node:fs';
@@ -10,7 +10,6 @@ import { fileURLToPath } from 'node:url';
 import type { HtmlTagDescriptor, Plugin, ViteDevServer } from 'vite';
 import { defineConfig, normalizePath } from 'vite';
 import type { MagicItem } from './web/magic-book.ts';
-import { languages } from './web/languages.ts';
 import { buildBook, replaceDirectory } from './web/mdbook.ts';
 
 // Sources belong to this repository; the book and its output to the working directory, which the
@@ -18,7 +17,7 @@ import { buildBook, replaceDirectory } from './web/mdbook.ts';
 const project = dirname(fileURLToPath(import.meta.url));
 const out = resolve('book/html');
 const magicPage = join(project, 'magic/index.html');
-const real = join(project, 'web/real.ts');
+const reader = join(project, 'web/reader.ts');
 const bookSources = ['src', 'theme', 'book.toml', 'web/localize.ts', 'web/public-assets.ts', 'web/mdbook-assets.ts', 'web/mdbook.ts', 'web/magic-book.ts']
   .map((path) => normalizePath(resolve(path)));
 const types: Record<string, string> = {
@@ -46,8 +45,7 @@ async function writeMagicRoutes(site: string) {
 /**
  * Returns mdBook's stylesheets and scripts as its built pages link them (content-hashed names),
  * root-absolute, for the magic world's page: the same CSS, code highlighting and search as the
- * book. highlight.js, elasticlunr and mark.js load with the page; mdBook's searcher binds to the
- * rendered markup, so its URL and each edition's search index are listed in #mdbook-assets.
+ * book's own pages, whose template (theme/index.hbs) lists them.
  */
 async function mdbookHead(site: string): Promise<HtmlTagDescriptor[]> {
   const page = await readFile(join(site, 'index.html'), 'utf8');
@@ -60,21 +58,9 @@ async function mdbookHead(site: string): Promise<HtmlTagDescriptor[]> {
     attrs.href = absolute(attrs.href!);
     tags.push({ tag: 'link', attrs, injectTo: 'head-prepend' });
   }
-  const script = (name: string) => page.match(new RegExp(`<script[^>]* src="([^"]*${name}-[^"]*\\.js)"`))?.[1];
-  for (const name of ['highlight', 'elasticlunr', 'mark']) {
-    const src = script(name);
-    if (src) tags.push({ tag: 'script', attrs: { src: absolute(src) }, injectTo: 'head' });
+  for (const [, src] of head.matchAll(/<script defer src="([^"]*)"/g)) {
+    tags.push({ tag: 'script', attrs: { defer: true, src: absolute(src!) }, injectTo: 'head' });
   }
-  const searchIndex: Record<string, string> = {};
-  for (const { code } of languages) {
-    const root = code === 'en' ? '/' : `/${code}/`;
-    const edition = await readFile(join(site, root, 'index.html'), 'utf8');
-    const index = edition.match(/path_to_searchindex_js = "([^"]*)"/)?.[1];
-    if (index) searchIndex[code] = root + index;
-  }
-  const searcher = script('searcher');
-  tags.push({ tag: 'script', attrs: { id: 'mdbook-assets', type: 'application/json' },
-    children: JSON.stringify({ searcher: searcher && absolute(searcher), searchIndex }), injectTo: 'head' });
   return tags;
 }
 
@@ -143,15 +129,14 @@ function mdbook(): Plugin {
         await rm(staged, { recursive: true, force: true });
       }
     },
+    // mdBook's pages load the app by its built name; in dev that is its source.
+    resolveId(id) {
+      if (serving && id === '/reader.js') return reader;
+    },
     // `vite` (npm start): build the book now and again whenever a book source changes.
     async configureServer(server) {
       server.middlewares.use(async (request, response, next) => {
         const path = decodeURIComponent(new URL(request.url ?? '/', 'http://dev').pathname);
-        // mdBook's pages load the real world's script by its built name.
-        if (path === '/real.js') {
-          request.url = '/web/real.ts';
-          return next();
-        }
         // Every page of the magic world is its app; React Router reads the path.
         if (path.startsWith('/magic/') && !path.startsWith('/magic/data/') && (!extname(path) || path.endsWith('.html'))) {
           request.url = '/magic/index.html';
@@ -192,10 +177,10 @@ export default defineConfig({
     // (it drops backdrop-filter beside -webkit-backdrop-filter, so Chromium stops blurring).
     cssMinify: false,
     rollupOptions: {
-      input: { magic: magicPage, real },
+      input: { magic: magicPage, reader },
       output: {
-        // real.js is a classic script at a fixed name, linked by theme/head.hbs.
-        entryFileNames: (chunk) => chunk.name === 'real' ? 'real.js' : 'assets/[name]-[hash].js',
+        // reader.js has a fixed name, linked by theme/index.hbs.
+        entryFileNames: (chunk) => chunk.name === 'reader' ? 'reader.js' : 'assets/[name]-[hash].js',
         assetFileNames: 'assets/[name]-[hash][extname]',
       },
     },

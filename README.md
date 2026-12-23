@@ -34,7 +34,7 @@ Alternatively, open the repository in VS Code with the Dev Containers extension 
 
 ### Reading
 
-The magic world (`/magic/`) has a day/night toggle with daylight as its default. Its entrance detects the first edition by country (falling back to browser language on failure), then remembers the last choice. Localized welcome narration plays only from its button on the entrance and stops on entry into a world. The magic world is a paged book with a fixed-width sidebar. Text size, reading mode, language and normalized progress within each edition's chapter are remembered locally. Sidebar chapter selections always open the chapter at its beginning. Folios describe chapter progress. Search is mdBook's own, over the edition's search index, with substring matching for scripts that mdBook's default word tokenizer does not segment (CJK).
+The site opens with the choice of world. The reader has a day/night toggle with daylight as its default. The entrance detects the first edition by country (falling back to browser language on failure), then remembers the last choice. Localized welcome narration starts by itself, or with the first interaction where the browser blocks autoplay, and stops on entry into a world. The magic world is a paged book with a fixed-width sidebar. World, text size, reading mode, language and normalized progress within each edition's chapter are remembered locally. Sidebar chapter selections always open the chapter at its beginning. Folios describe chapter progress. Search is mdBook's own, over the edition's search index, with substring matching for scripts that mdBook's default word tokenizer does not segment (CJK).
 
 ### Develop
 
@@ -45,17 +45,11 @@ npm install
 npm start
 ```
 
-[Vite] serves the magic world's app from its source in `web/magic/` and everything else from `book/html`: the real world with English at the root and each translation under `/<lang>/`, and the files in `public/` at the root. It waits for every edition before accepting requests, rebuilds when the book's sources (`src/`, `theme/`, `book.toml`) change and reloads the page once the build is done.
-
-To work on one language with mdBook's own faster live reload (without `public/`, so fonts, art and audio are missing):
-
-```sh
-MDBOOK_BOOK__LANGUAGE=de mdbook serve --open
-```
+[Vite] serves the reader app from its source in `web/magic/` and everything else from `book/html`: mdBook's pages with English at the root and each translation under `/<lang>/`, and the files in `public/` at the root. It waits for every edition before accepting requests, rebuilds when the book's sources (`src/`, `theme/`, `book.toml`) change and reloads the page once the build is done.
 
 ### Build
 
-Build every edition into `book/html`, the directory CI publishes. mdBook renders each edition twice: as HTML pages (the real world) and as JSON for the magic world (`/magic/data/<lang>.json`, chapter HTML with mdBook's own conventions). Then Vite bundles the magic world's React app into `/magic/` (linking mdBook's stylesheets, highlight.js and search from the build), adds `/real.js` and copies `public/` to the site root:
+Build every edition into `book/html`, the directory CI publishes. mdBook renders each edition twice: as HTML pages (`theme/index.hbs`) and as JSON for the reader (`/magic/data/<lang>.json`, chapter HTML with mdBook's own conventions). Then Vite bundles the reader, a React app that mdBook's pages load as `/reader.js`, writes its pages under `/magic/` (linking mdBook's stylesheets and scripts from the build) and copies `public/` to the site root:
 
 ```sh
 npm run build
@@ -70,7 +64,7 @@ After `npm run build` (and not while `npm start` is running, since both write `b
 npm test
 ```
 
-- **Site** (`web/test/site.test.ts`): the expected site comes from mdBook's own book for every edition (a renderer, `web/test/book-json.ts`, saves the book mdBook parsed, after the translation preprocessor). Every chapter page must exist in every edition with its `lang`, `dir` and title, no unexpected page may exist, and every link, anchor and asset must resolve. Negative tests check that a missing edition, wrong language or direction, removed or extra page, renamed chapter, broken anchor, missing asset and wrong title are each reported.
+- **Site** (`web/test/site.test.ts`): the expected site comes from mdBook's own book for every edition (a renderer, `web/test/book-json.ts`, saves the book mdBook parsed, after the translation preprocessor). Every chapter page must exist in every edition with its `lang`, `dir` and title, every page must load the reader, no unexpected page may exist, and every link, anchor and asset must resolve. Negative tests check that a missing edition, wrong language or direction, removed or extra page, renamed chapter, broken anchor, missing asset and wrong title are each reported.
 - **Translations** (`web/test/translations.test.ts`): every `chapter.<lang>.md` keeps its English chapter's code blocks, math, link targets, embedded media and heading levels.
 - **Build** (`web/test/build.test.ts`): two complete mdBook + Vite builds are identical; a failed app bundle preserves the previous site.
 The default suite runs without browsers and is the suite used by CI. Run the extended browser checks separately:
@@ -82,7 +76,7 @@ npm run test:browser
 
 To run these checks on GitHub, open **Actions → 📚 Extended browser tests → Run workflow** and select the branch. This manual workflow uses the development container's pinned tools and browser engines. The workflow must be present on the default branch for GitHub to offer the button.
 
-- **Browser** (`web/test/browser/reader.test.ts`): the magic world and its entrance on desktop Chromium, Firefox and WebKit, plus iPad Mini/WebKit, Pixel 7/Chromium and iPhone 13/WebKit simulations: edition choice, both world entries, chapter order in every edition, page turns across chapters, RTL keys, remembered position, text size and mode, history, fragments, rendered math and callouts, CJK search, bookmarks, language switching and music. The real world is mdBook's own page, covered by the site test. Missing engines fail the run. Set `ALUX_BROWSER_PROFILE` to a name from the profile list in that test file to diagnose just that profile.
+- **Browser** (`web/test/browser/reader.test.ts`): both worlds and the entrance on desktop Chromium, Firefox and WebKit, plus iPad Mini/WebKit, Pixel 7/Chromium and iPhone 13/WebKit simulations: edition choice, both world entries, chapter order in every edition, page turns across chapters, RTL keys, remembered position, text size and mode, history, fragments, rendered math and callouts, CJK search, bookmarks, language and world switching, reading without scripts and music. Missing engines fail the run. Set `ALUX_BROWSER_PROFILE` to a name from the profile list in that test file to diagnose just that profile.
 
 The site must be served from the server root, because the files in `public/` are linked from it (`/wizard-standing.webp`, `/audio/…`).
 
@@ -104,24 +98,24 @@ Localized repository introductions live in `docs/README.<lang>.md` and are linke
 
 ## Reader
 
-The book has two worlds, chosen at the entrance (`/magic/<lang>/`):
+The book has two worlds, chosen at the entrance and switched from the toolbar. One React app (`web/magic/`) presents both: it reads the edition's book JSON and shows it in mdBook's page structure, styled by mdBook's stylesheets and `web/magic/reader.css`.
 
-- **Real world:** mdBook's own site, unchanged except that the header title links to the entrance.
-- **Magic world:** a React app at `/magic/<lang>/<chapter>.html` that reads the edition's book JSON and shows it as a bound two-page volume, in mdBook's page structure styled by mdBook's stylesheets and `web/magic/reader.css`. CSS columns lay the chapter out as pages; arrow keys, Page Up/Down, Space and the buttons below the book turn a spread with a soft paper fold (StPageFlip), and turning past the last page folds into the next chapter. Callouts, math and code are rendered by mdbook-admonish, mdbook-katex and mdBook's highlight.js, as in the real world.
+- **Real world:** the chapter as one scrolling page in book typography, at mdBook's own address. Without scripts the same page shows the plain chapter.
+- **Magic world:** a bound two-page volume at `/magic/<lang>/<chapter>.html`. CSS columns lay the chapter out as pages; arrow keys, Page Up/Down, Space and the buttons below the book turn a spread with a soft paper fold (StPageFlip), and turning past the last page folds into the next chapter. Callouts, math and code are rendered by mdbook-admonish, mdbook-katex and mdBook's highlight.js, as in the real world.
 
-Text size, bookmarks, reading music and the language picker are in the magic world's toolbar and sidebar. Preferences and bookmarks are stored in the browser (`localStorage`). Music defaults to on in magic; its on/off choice is remembered across visits and world choices.
+Text size, bookmarks, reading music and the language picker are in the toolbar and sidebar of both worlds. Preferences and bookmarks are stored in the browser (`localStorage`). Choosing the magic world turns the music on and choosing the real world turns it off; its toggle is remembered until the next choice of world.
 
 ## Repository layout
 
 ```
 src/            book content (Markdown), with SUMMARY.md as the table of contents
 src/**/*.<lang>.md  translations, next to their English chapter
-theme/          head.hbs (loads /real.js), CSS, favicons, mdbook-admonish assets
-web/            TypeScript: languages.ts, i18n.ts, localize.ts (translation preprocessor), magic-book.ts (JSON renderer), mdbook.ts (builds every edition), real.ts
-web/magic/      the magic world's React app: main.tsx (routes), Gateway.tsx, Reader.tsx (markup), chapter.ts (paging and folds), reader.css
+theme/          index.hbs (the page that hosts the reader), head.hbs, CSS, favicons, mdbook-admonish assets
+web/            TypeScript: languages.ts, i18n.ts, localize.ts (translation preprocessor), magic-book.ts (JSON renderer), mdbook.ts (builds every edition), reader.ts (/reader.js)
+web/magic/      the reader's React app: App.tsx (addresses), Gateway.tsx (entrance), Reader.tsx (markup), chapter.ts (paging and folds), reader.css
 web/test/       non-browser tests (`npm test`) and browser/ (`npm run test:browser`)
 public/         images, fonts, art, audio and social cards, copied once to the site root
-vite.config.ts  build: mdBook editions, then the magic app and /real.js; dev server with rebuild and reload
+vite.config.ts  build: mdBook editions, then the reader app; dev server with rebuild and reload
 book.toml       mdBook config: preprocessors (localize, admonish, katex), linkcheck, HTML output
 .github/        CI workflow that builds and publishes the book
 book/           generated output (git-ignored)

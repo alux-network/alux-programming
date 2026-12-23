@@ -86,10 +86,16 @@ describe('the verifier reports', () => {
     writeFileSync(file, readFileSync(file, 'utf8').replace('</main>', '<a href="#no-such-heading">x</a></main>'));
     assert.ok(verify(dir).some((p) => p.includes('broken anchor #no-such-heading')));
   });
+  test('a page without the reader', () => {
+    const dir = copy();
+    const file = path.join(dir, chapter);
+    writeFileSync(file, readFileSync(file, 'utf8').replace('src="/reader.js"', 'src="/favicon.svg"'));
+    assert.ok(verify(dir).includes(`en/${chapter}: does not load the reader`));
+  });
   test('a missing asset', () => {
     const dir = copy();
-    rmSync(path.join(dir, 'real.js'));
-    assert.ok(verify(dir).some((p) => p.includes('broken link /real.js')));
+    rmSync(path.join(dir, 'reader.js'));
+    assert.ok(verify(dir).some((p) => p.includes('broken link /reader.js')));
   });
   test('a missing magic book', () => {
     const dir = copy();

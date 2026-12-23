@@ -1,19 +1,25 @@
-// The entrance (/magic/<lang>/): localized welcome narration, the edition picker and the choice
-// between worlds, in the approved gateway markup that reader.css styles. While it is shown,
-// <html data-gateway> is set. The narration never starts by itself: only its button plays it, and
-// leaving the entrance stops it.
-import { useEffect, useLayoutEffect, useRef } from 'react';
-import { Navigate, useNavigate, useParams } from 'react-router';
-import { chooseEntranceLanguage } from '../entrance.ts';
+// The entrance: localized welcome narration, the edition picker and the choice between worlds, in the
+// approved gateway markup that reader.css styles. App.tsx shows it on an edition's first page once
+// per tab, at #worlds and at /magic/<lang>/. While it is shown, <html data-gateway> is set. The
+// narration starts by itself, or with the visitor's first interaction where the browser blocks
+// autoplay (entrance.ts), and leaving the entrance stops it.
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router';
+import { bindWelcome, chooseEntranceLanguage } from '../entrance.ts';
 import { languages, readerName } from '../languages.ts';
 import type { Language } from '../languages.ts';
-import { isLanguage, loadPrefs, realUrl, savePrefs } from './prefs.ts';
+import { loadBook } from './book.ts';
+import { startMusic } from './music.ts';
+import { chooseWorld, enter, loadPrefs, savePrefs, worldUrl } from './prefs.ts';
+import type { World } from './prefs.ts';
 import { t } from './t.ts';
 
 /** Sets the document's language, direction and title for an edition. */
 export function useEdition(lang: Language) {
   useLayoutEffect(() => {
     const html = document.documentElement;
+    // Shows the page: theme/index.css hides mdBook's plain chapter until the app has rendered.
+    html.classList.add('js');
     html.lang = lang;
     html.dir = languages.some((l) => l.code === lang && 'rtl' in l && l.rtl) ? 'rtl' : 'ltr';
     document.title = readerName(lang);
@@ -25,21 +31,19 @@ export function ChooseEdition() {
   const navigate = useNavigate();
   useEffect(() => {
     let live = true;
-    void chooseEntranceLanguage(loadPrefs().language).then((lang) => { if (live) navigate(`/${lang}/`, { replace: true }); });
+    void chooseEntranceLanguage(loadPrefs().language).then((lang) => { if (live) navigate(worldUrl('magic', lang), { replace: true }); });
     return () => { live = false; };
   }, [navigate]);
   return null;
 }
 
-/** The entrance of one edition. */
-export function Entrance() {
-  const { lang } = useParams();
-  return isLanguage(lang) ? <Gateway lang={lang} /> : <Navigate to="/" replace />;
-}
-
-function Gateway({ lang }: { lang: Language }) {
+/** The entrance of one edition, at that edition's address in `world`. The English site root is
+ * neutral: it moves to the visitor's edition, unless they choose something before that is known. */
+export function Gateway({ world, lang }: { world: World; lang: Language }) {
   const navigate = useNavigate();
   const welcome = useRef<HTMLAudioElement>(null);
+  const neutral = world === 'real' && lang === 'en';
+  const [settled, setSettled] = useState(!neutral);
   useEdition(lang);
   // Before paint: reader.css shows the gateway only under html[data-gateway].
   useLayoutEffect(() => {
@@ -49,19 +53,37 @@ function Gateway({ lang }: { lang: Language }) {
     return () => { delete html.dataset.gateway; audio.pause(); };
   }, [lang]);
 
-  const choose = (world: 'magic' | 'real') => {
-    const prefs = loadPrefs();
-    prefs.world = world;
-    // The music controller owns its default; choosing a world preserves the reader's preference.
-    savePrefs(prefs);
-    if (world === 'magic') navigate(`/${lang}/index.html`);
-    else location.assign(realUrl(lang));
+  useEffect(() => {
+    if (!neutral) return setSettled(true);
+    let live = true;
+    void chooseEntranceLanguage(loadPrefs().language).then((chosen) => {
+      if (!live) return;
+      savePrefs({ ...loadPrefs(), language: chosen });
+      if (chosen === lang) setSettled(true);
+      else navigate(worldUrl(world, chosen) + location.hash, { replace: true });
+    });
+    return () => { live = false; };
+  }, [neutral, world, lang, navigate]);
+  // The narration waits for the edition it speaks.
+  useEffect(() => {
+    if (settled) return bindWelcome(welcome.current!, () => document.documentElement.hasAttribute('data-gateway'));
+  }, [settled, lang]);
+  // Fetched ahead, so the chosen world opens at once.
+  useEffect(() => { loadBook(lang).catch(() => {}); }, [lang]);
+
+  const choose = (chosen: World) => {
+    enter();
+    // Choosing here greets the world with its music notice again.
+    try { sessionStorage.removeItem('alux-music-world'); } catch {}
+    chooseWorld(loadPrefs(), chosen);
+    if (chosen === 'magic') startMusic();
+    navigate(worldUrl(chosen, lang, 'index.html'), { replace: true });
   };
   const pick = (code: Language) => {
     const prefs = loadPrefs();
     prefs.language = code;
     savePrefs(prefs);
-    navigate(`/${code}/`);
+    navigate(worldUrl(world, code) + location.hash);
   };
 
   return (

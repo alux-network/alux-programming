@@ -26,7 +26,7 @@ test('two clean builds are identical', async () => {
   const first = path.join(work, 'first'), second = path.join(work, 'second');
   for (const outDir of [first, second]) {
     await build({ configFile: path.resolve('vite.config.ts'), build: { outDir }, logLevel: 'warn' });
-    assert.ok(readFileSync(path.join(outDir, 'real.js')).length, 'the real world script is included');
+    assert.ok(readFileSync(path.join(outDir, 'reader.js')).length, 'the entry linked by the pages is included');
     assert.ok(readFileSync(path.join(outDir, 'magic/index.html')).length, 'the magic app is included');
     assert.ok(readFileSync(path.join(outDir, 'forest-gateway.webp')).length, 'public assets are included');
   }

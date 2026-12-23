@@ -1,5 +1,5 @@
 // Runs mdBook for every edition: English at <out>, each translation at <out>/<lang>, and each
-// edition's book for the magic world at <out>/magic/data/<lang>.json.
+// edition's book for the reader app at <out>/magic/data/<lang>.json.
 //
 // Editions differ only in mdBook configuration, passed as MDBOOK_* environment overrides of
 // book.toml; there is no per-language book.toml and no generated source tree. The translation
@@ -11,7 +11,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { languages, readerName } from './languages.ts';
 
-// The magic world's renderer; mdBook runs renderers in their destination, so the path is absolute.
+// The reader's book renderer; mdBook runs renderers in their destination, so the path is absolute.
 const magicRenderer = fileURLToPath(new URL('./magic-book.ts', import.meta.url)).replaceAll('\\', '/');
 
 /** Runs `mdbook build` in the repository root with `env` overriding book.toml (MDBOOK_A__B = a.b). */
@@ -80,7 +80,7 @@ export async function buildBook(out = 'book/html'): Promise<void> {
     for (const { code } of languages.slice(1)) {
       await cp(path.join(stage, code, 'html'), path.join(assembled, code), { recursive: true });
     }
-    // The magic world reads each edition's book from /magic/data/<lang>.json.
+    // The reader app reads each edition's book from /magic/data/<lang>.json.
     for (const { code } of languages) {
       await cp(path.join(stage, code, 'magic', 'book.json'), path.join(assembled, 'magic', 'data', code + '.json'));
     }

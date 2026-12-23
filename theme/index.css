@@ -1,3 +1,10 @@
+/* The reader app replaces the page's plain chapter (index.hbs), so it stays hidden until then; if the
+   app does not start, the chapter appears. Without scripts it is never hidden. */
+@media screen and (scripting: enabled) {
+  html:not(.js) body { visibility: hidden; animation: plain-chapter 0s 4s forwards; }
+}
+@keyframes plain-chapter { to { visibility: visible; } }
+
 .chapter-item.expanded.affix a {
   font-size: 1.7em;
   font-weight: bold;

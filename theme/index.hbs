@@ -1,0 +1,56 @@
+<!DOCTYPE HTML>
+<!-- mdBook's page: the chapter and what the reader app (/reader.js) needs from the book's build. The
+     app renders the approved reader in #root; without scripts the chapter stays readable here. -->
+<html lang="{{ language }}" class="{{ default_theme }} sidebar-visible" dir="{{ text_direction }}"{{#if is_print}} data-print{{/if}}>
+    <head>
+        <meta charset="UTF-8">
+        <title>{{#if is_index}}{{ book_title }}{{else}}{{ title }}{{/if}}</title>
+        {{#if is_print}}
+        <meta name="robots" content="noindex">
+        {{/if}}
+        {{#if base_url}}
+        <base href="{{ base_url }}">
+        {{/if}}
+        {{> head}}
+        <meta name="description" content="{{ description }}">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+        <link rel="preload" href="/fonts/cormorant-garamond-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
+        <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+        <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32">
+        <link rel="shortcut icon" href="/favicon.ico">
+        <link rel="stylesheet" href="{{ resource "css/variables.css" }}">
+        <link rel="stylesheet" href="{{ resource "css/general.css" }}">
+        <link rel="stylesheet" href="{{ resource "css/chrome.css" }}">
+        <link rel="stylesheet" href="{{ resource "css/print.css" }}" media="print">
+        <link rel="stylesheet" href="{{ resource "FontAwesome/css/font-awesome.css" }}">
+        <link rel="stylesheet" href="{{ resource "fonts/fonts.css" }}">
+        <link rel="stylesheet" id="highlight-css" href="{{ resource "highlight.css" }}">
+        <link rel="stylesheet" id="tomorrow-night-css" href="{{ resource "tomorrow-night.css" }}">
+        <link rel="stylesheet" id="ayu-highlight-css" href="{{ resource "ayu-highlight.css" }}">
+        {{#each additional_css}}
+        <link rel="stylesheet" href="{{ resource this }}">
+        {{/each}}
+        <script defer src="{{ resource "highlight.js" }}"></script>
+        <script defer src="{{ resource "elasticlunr.min.js" }}"></script>
+        <script defer src="{{ resource "mark.min.js" }}"></script>
+        <!-- mdBook's searcher binds to the reader's markup, so search.ts loads these once it is there. -->
+        <template>
+            <script id="mdbook-searcher" src="{{ resource "searcher.js" }}"></script>
+            <script id="mdbook-searchindex" src="{{ resource "searchindex.js" }}"></script>
+        </template>
+        <script type="module" src="/reader.js"></script>
+    </head>
+    <body>
+        <div id="root">
+            <main>{{{ content }}}</main>
+            <noscript>
+                <nav>
+                    {{#previous}}<a rel="prev" href="{{ path_to_root }}{{ link }}">← {{ title }}</a>{{/previous}}
+                    {{#next}}<a rel="next" href="{{ path_to_root }}{{ link }}">{{ title }} →</a>{{/next}}
+                </nav>
+                <iframe class="sidebar-iframe-outer" src="{{ path_to_root }}toc.html"></iframe>
+            </noscript>
+        </div>
+    </body>
+</html>

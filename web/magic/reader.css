@@ -352,6 +352,10 @@ html[data-world="magic"] main.leaves .admonition-title { color: var(--reader-mut
 /* Soft paper bends inside the binding; neither the frame nor ribbon participates. */
 .paper-fold-renderer { position: absolute; z-index: 4; pointer-events: none; overflow: visible; }
 .paper-fold-renderer[hidden] { display: none !important; }
+/* The outgoing spread while the next chapter is laid out below it. */
+.paper-cover { inset: var(--paper-trim); }
+.paper-cover > .stf__block { position: relative; display: flex; direction: ltr; width: 100%; height: 100%; }
+.paper-cover .turn-sheet { position: relative; flex: none; }
 .turn-sheet { background: var(--reader-paper); overflow: hidden; }
 :root.light .turn-sheet-content { background: linear-gradient(#f2eadc99, #f2eadc99), url('/ivory-paper.webp') center / 626px 626px, var(--reader-paper); }
 .turn-sheet-content { position: absolute; inset: 0; overflow: hidden; }
@@ -640,7 +644,7 @@ html[data-gateway] .gateway :is(.language, .language-picker) { color: #efe3c4; }
 }
 
 /* Search opens as a modal over the blurred page. mdBook still owns the panel and its open state
-   (the .hidden class); reader.ts only closes it on a backdrop click. The real world draws it in
+   (the .hidden class); search.ts only closes it on a backdrop click. The real world draws it in
    the mdBook theme's colors and fonts, the magic world in the book's. */
 #search-wrapper {
   --search-desk: var(--bg); --search-paper: var(--bg); --search-ink: var(--fg);
@@ -706,6 +710,14 @@ html { scrollbar-color: var(--reader-rule) transparent; }
 }
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-track { background: transparent; }
+/* The page's own track is white by day and near black by night, as approved; Firefox keeps the
+   page's color. Everything that scrolls inside the page keeps a transparent track. */
+@supports not (-moz-appearance: none) {
+  :root.light { scrollbar-color: var(--reader-rule) #fff; }
+  :root.coal { scrollbar-color: var(--reader-rule) hsl(200, 7%, 8%); }
+  :root.coal body::-webkit-scrollbar-track { background: hsl(200, 7%, 8%); }
+  body { scrollbar-color: var(--reader-rule) transparent; }
+}
 ::-webkit-scrollbar-thumb {
   background: color-mix(in srgb, var(--reader-trim) 60%, transparent);
   border: 3px solid transparent; border-radius: 10px; background-clip: padding-box;
@@ -780,8 +792,8 @@ html[data-world="magic"] .sidebar-repository::after { background: var(--reader-p
 pre > .buttons { top: 8px; right: 8px; }
 pre > .buttons button { min-width: 36px; min-height: 36px; border-radius: 4px; color: var(--fg); }
 html[data-world="magic"] pre > .buttons button { color: var(--reader-ink); background: var(--reader-paper); border: 1px solid var(--reader-rule); }
-/* Copy feedback belongs above the frame, outside the chapter's clipped page columns. */
-.code-copy-notice { position:fixed; z-index:1200; width:max-content; max-width:calc(100vw - 16px); box-sizing:border-box; padding:5px 8px; border-radius:6px; background:var(--reader-ink); color:var(--reader-paper); font:14px/1.4 var(--reader-sans); pointer-events:none; }
+pre .tooltiptext { width: max-content; max-width: min(260px,60vw); white-space: nowrap; overflow-wrap: normal; word-break: normal; left: auto; right: 0; top: -38px; transform: none; font: 14px/1.4 var(--reader-sans); }
+html[data-world="magic"] pre .tooltiptext { background: var(--reader-ink); color: var(--reader-paper); }
 
 :root:is(:lang(zh),:lang(zh-hant),:lang(ja)) .world-choice { font-family: "Noto Serif CJK SC", "Songti SC", SimSun, serif; }
 :root:lang(ko) .world-choice { font-family: "Malgun Gothic", sans-serif; }
@@ -810,20 +822,18 @@ linear-gradient(var(--reader-trim),var(--reader-trim)) left bottom/1px 24px no-r
 linear-gradient(var(--reader-trim),var(--reader-trim)) right bottom/24px 1px no-repeat,
 linear-gradient(var(--reader-trim),var(--reader-trim)) right bottom/1px 24px no-repeat; }
 .music-volume > span { white-space:nowrap; flex-shrink:0; }
-html[data-world="magic"] pre:focus-within > .buttons { opacity:1; visibility:visible; }
+html[data-world="magic"] pre > .buttons .clip-button { width:auto; min-height:44px; margin:0; display:inline-flex; align-items:center; gap:6px; padding:6px 9px; font:15px/1.4 var(--reader-sans); }
+html[data-world="magic"] .clip-button::after { content:attr(data-copy-label); white-space:nowrap; }
+html[data-world="magic"] pre:hover > .buttons, html[data-world="magic"] pre:focus-within > .buttons { opacity:1; visibility:visible; }
 
-/* mdBook floats code controls over the listing; only the code contributes to pagination. */
-html[data-world="magic"] main.leaves pre > .buttons { display:flex; white-space:normal; right:24px; }
-html[data-world="magic"] main.leaves pre:has(> .buttons) { display:inline-block; vertical-align:top; width:100%; --code-panel-height:calc(var(--leaf-height) - 2 * var(--book-font)); max-height:var(--code-panel-height); box-sizing:border-box; margin-block:var(--book-font); padding:0; overflow:visible; border:1px solid var(--reader-rule); background:var(--reader-code-paper); }
-html[data-world="magic"] main.leaves pre:has(> .buttons) > code { max-height:calc(var(--code-panel-height) - 2px); box-sizing:border-box; overflow:auto; padding:10px; border:0; background:transparent; font-size:.82em; line-height:1.65; }
-html[data-world="magic"] main.leaves pre:has(> .result) > code:not(.result) { max-height:calc(var(--code-panel-height) * .65); }
-html[data-world="magic"] main.leaves pre > code.result { max-height:calc(var(--code-panel-height) * .3); border-top:1px solid var(--reader-rule); }
-/* Long listings own one full leaf; execution divides that same box between source and output. */
-html[data-world="magic"][data-reading="pages"] main.leaves pre:has(> .buttons) { --code-panel-height:var(--leaf-height); margin-block:0; }
-html[data-world="magic"][data-reading="pages"] main.leaves pre:has(> .result) { display:inline-grid; height:var(--code-run-height,var(--leaf-height)); grid-template-rows:minmax(0,1fr) auto; }
-html[data-world="magic"][data-reading="pages"] main.leaves pre:has(> .result) > code { min-height:0; max-height:none; margin:0; }
-/* Short results use their natural height; longer output scrolls after four lines. */
-html[data-world="magic"][data-reading="pages"] main.leaves pre > code.result { max-height:min(calc(var(--code-run-height,var(--leaf-height)) * .2),calc(4lh + 12px)); padding-block:6px; }
+/* Copy remains discoverable on paper and touch screens; its control row never covers code. */
+html[data-world="magic"] main.leaves pre > .buttons { opacity:1; visibility:visible; }
+html[data-world="magic"] main.leaves pre:has(> .buttons) { display:inline-block; vertical-align:top; width:100%; --code-panel-height:calc(var(--leaf-height) - 2 * var(--book-font)); max-height:var(--code-panel-height); box-sizing:border-box; margin-block:var(--book-font); padding-top:56px; overflow:hidden; border:1px solid var(--reader-rule); background:var(--reader-code-paper); }
+html[data-world="magic"] main.leaves pre:has(> .buttons) > code { max-height:calc(var(--code-panel-height) - 58px); box-sizing:border-box; overflow:auto; padding:10px; border:0; background:transparent; font-size:.82em; line-height:1.65; }
+/* Leave room for the section heading and prose before a long, locally scrollable listing. */
+@media (min-width:900px) {
+  html[data-world="magic"][data-reading="pages"] main.leaves pre:has(> .buttons) { --code-panel-height:min(calc(var(--leaf-height) - 2 * var(--book-font)),calc(var(--leaf-height) * .7)); }
+}
 @media (hover:none) { pre > .buttons { opacity:1; visibility:visible; } html[data-world="real"] main.leaves pre:has(> .buttons) > code { padding-block-start:48px; } }
 
 /* The desk can scroll vertically without shrinking the book into a short landscape card. */
@@ -860,6 +870,16 @@ html[data-world="magic"][data-reading="scroll"] main.leaves :is(pre:has(> .butto
   html[data-world="magic"] #sidebar-toggle-anchor:checked ~ .page-wrapper #sidebar-toggle { justify-self:start; margin-inline-start:-8px; }
 }
 
+/* A run keeps the panel's height: source and output share it, and long output scrolls locally. */
+html[data-world="magic"] main.leaves pre:has(> .result) { display:inline-grid; height:var(--code-run-height); grid-template-rows:minmax(0,1fr) auto; }
+html[data-world="magic"] main.leaves pre:has(> .result) > code { min-height:0; max-height:none; margin:0; }
+html[data-world="magic"] main.leaves pre > code.result { max-height:calc(4lh + 12px); padding-block:6px; border-top:1px solid var(--reader-rule); }
+
+/* One copy acknowledgement: the button label. Native floating feedback is redundant. */
+pre > .buttons .clip-button { display:inline-flex; align-items:center; gap:6px; font:14px/1.4 var(--reader-sans); }
+pre > .buttons .clip-button::after { content:attr(data-copy-label); white-space:nowrap; }
+pre > .buttons .clip-button::before { content:""; display:inline-block; width:18px; height:18px; flex:none; background:currentColor; filter:none !important; mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='black' stroke-width='1.7' stroke-linejoin='round' d='M9 9h11v12H9zM15 9V3H4v12h5'/%3E%3C/svg%3E") center/contain no-repeat; }
+pre > .buttons .clip-button .tooltiptext { display:none !important; }
 html[data-world="magic"] #menu-bar { position:sticky; top:0 !important; z-index:101; }
 html[data-world="magic"] main.leaves .katex-display { display:inline-block; box-sizing:border-box; width:100%; max-width:100%; overflow-x:auto; overflow-y:hidden; vertical-align:top; padding-block:6px; }
 html[data-world="magic"] main.leaves .katex-display > .katex { display:block; width:max-content; min-width:100%; }
@@ -875,18 +895,13 @@ html[data-world="magic"]:not([data-gateway]) body { overflow-x:clip; overflow-y:
 html[data-world="magic"] #content { overflow:visible; }
 .paper-fold-renderer.turn-leaf, .paper-fold-renderer .stf__wrapper { overflow:visible; }
 
-/* A stable viewport and audio element surround native chapter documents. */
-html[data-reader-shell],html[data-reader-shell] body.reader-shell { margin:0; width:100%; height:100%; overflow:hidden; }
-.reader-shell .chapter-frame { position:fixed; inset:0; width:100%; height:100%; border:0; display:block; background:var(--bg); }
-.reader-shell .pending-chapter { opacity:0; pointer-events:none; }
-.reader-shell .chapter-print { display:none; }
+/* Print the whole chapter as a plain document rather than the visible spread. */
 @media print {
-  html[data-reader-shell],html[data-reader-shell] body.reader-shell { height:auto; overflow:visible; }
-  .reader-shell:has(.chapter-print) .chapter-frame { display:none; }
-  .reader-shell #content.chapter-print { display:block; }
-  .chapter-print :is(.folio-bar,.page-head,.page-foot,.buttons),.chapter-print .volume::before,.chapter-print .volume::after { display:none; }
+  .volume > :is(.page-head,.page-foot,.book-corners),.volume::before,.volume::after,#content .folio-bar,main.leaves pre > .buttons,.music-notice { display:none !important; }
+  html[data-world] #content .volume { width:auto; height:auto; margin:0; padding:0; border:0; outline:0; background:none; box-shadow:none; }
+  html[data-world] #content main.leaves { columns:auto; height:auto; overflow:visible; }
+  html[data-world] main.leaves pre:has(> .buttons),html[data-world] main.leaves pre:has(> .buttons) > code,html[data-world] main.leaves .table-wrapper { max-height:none !important; height:auto !important; padding-block:0; overflow:visible; }
 }
-html[data-shell-loading] body { visibility:hidden; }
 
 /* Restore the original low-glare neutral document surfaces independently of syntax colors. */
 :root.light[data-world="real"] main.leaves :is(pre,pre > code) { background:#eeefeb; }

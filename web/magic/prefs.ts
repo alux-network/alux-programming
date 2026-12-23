@@ -10,7 +10,7 @@ export interface Bookmark {
   title: string;
 }
 export interface Prefs {
-  world?: 'magic' | 'real';
+  world?: World;
   mode?: 'pages' | 'scroll';
   language?: Language;
   positions?: Record<string, number>;
@@ -32,8 +32,10 @@ export function loadPrefs(): Prefs {
       music: typeof value.music === 'boolean' ? value.music : undefined,
       positions: Object.fromEntries(Object.entries(value.positions ?? {}).filter(
         ([, ratio]) => typeof ratio === 'number' && Number.isFinite(ratio) && ratio >= 0 && ratio <= 1)),
+      // One bookmark per page, whatever was stored.
       bookmarks: Array.isArray(value.bookmarks) ? value.bookmarks.filter(
-        (b): b is Bookmark => !!b && typeof b.page === 'string' && typeof b.title === 'string') : [],
+        (b, i, all): b is Bookmark => !!b && typeof b.page === 'string' && typeof b.title === 'string' &&
+          all.findIndex((other) => other?.page === b.page) === i) : [],
     };
   } catch {
     return { bookmarks: [] };
@@ -50,12 +52,38 @@ export function isLanguage(code: string | undefined): code is Language {
   return languages.some((l) => l.code === code);
 }
 
-/** Returns the real world's URL of a page in an edition: mdBook serves English at the root. */
-export function realUrl(lang: Language, page = 'index.html'): string {
-  return (lang === 'en' ? '/' : `/${lang}/`) + page;
+export type World = 'magic' | 'real';
+
+/** Returns the URL of a page in an edition: the real world's pages are at mdBook's own addresses,
+ * with English at the root, and the magic world's under /magic/<lang>/. */
+export function worldUrl(world: World, lang: Language, page = ''): string {
+  return (world === 'magic' ? `/magic/${lang}/` : lang === 'en' ? '/' : `/${lang}/`) + page;
 }
 
-/** Returns the magic world's URL of a page in an edition. */
-export function magicUrl(lang: Language, page = ''): string {
-  return `/magic/${lang}/${page}`;
+/** Reads a URL path back into its world, edition and page; /magic/ without an edition has no lang. */
+export function parseUrl(pathname: string): { world: World; lang?: Language; page: string } {
+  const [first = '', ...rest] = pathname.slice(1).split('/');
+  if (first === 'magic') {
+    const [lang, ...page] = rest;
+    return { world: 'magic', lang: isLanguage(lang) ? lang : undefined, page: page.join('/') };
+  }
+  const translated = isLanguage(first) && first !== 'en';
+  return { world: 'real', lang: translated ? first : 'en', page: (translated ? rest.join('/') : pathname.slice(1)) || 'index.html' };
+}
+
+/** Records an explicit choice of world: it opens with its own music, on in magic and off in real. */
+export function chooseWorld(prefs: Prefs, world: World) {
+  prefs.world = world;
+  prefs.music = world === 'magic';
+  savePrefs(prefs);
+}
+
+/** Returns whether this tab has passed the entrance; without storage it is never shown. */
+export function hasEntered(): boolean {
+  try { return !!sessionStorage.getItem('alux-entered'); } catch { return true; }
+}
+
+/** Records that this tab has passed the entrance. */
+export function enter() {
+  try { sessionStorage.setItem('alux-entered', '1'); } catch {}
 }
