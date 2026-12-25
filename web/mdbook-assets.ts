@@ -6,17 +6,16 @@ import { chapterAssets } from './public-assets.ts';
 
 interface Chapter { content: string; path: string | null; sub_items: BookItem[] }
 type BookItem = { Chapter: Chapter } | { PartTitle: string } | 'Separator';
-interface Context { config: { book: { language?: string } } }
 
 if (process.argv[2] === 'supports') process.exit(process.argv[3] === 'html' ? 0 : 1);
-const [context, book] = JSON.parse(readFileSync(0, 'utf8')) as [Context, { sections: BookItem[] }];
+const [, book] = JSON.parse(readFileSync(0, 'utf8')) as [unknown, { sections: BookItem[] }];
 
 /** Normalizes each chapter in mdBook's existing tree without constructing a second book model. */
 function normalize(items: BookItem[]): void {
   for (const item of items) {
     if (typeof item !== 'object' || !('Chapter' in item)) continue;
     const chapter = item.Chapter;
-    if (chapter.path) chapter.content = chapterAssets(chapter.content, chapter.path, context.config.book.language ?? 'en');
+    if (chapter.path) chapter.content = chapterAssets(chapter.content, chapter.path);
     normalize(chapter.sub_items);
   }
 }

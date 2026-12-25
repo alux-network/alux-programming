@@ -30,7 +30,7 @@ test('dev startup waits for the book and watched edits reload despite failed bac
     assert.ok(existsSync(path.join(fixture, 'book/html/ar/index.html')), 'all editions exist before listen');
     await server.listen();
     const base = server.resolvedUrls!.local[0]!;
-    const response = await fetch(base + 'index.html');
+    const response = await fetch(base + 'en/index.html');
     assert.equal(response.status, 200, 'first request succeeds');
     assert.match(await response.text(), /Initial fixture content/);
     const reload = t.mock.method(server.ws, 'send');
@@ -53,7 +53,7 @@ test('dev startup waits for the book and watched edits reload despite failed bac
     const deadline = Date.now() + 15_000;
     let updated = '';
     while (Date.now() < deadline) {
-      updated = await (await fetch(base + 'index.html')).text();
+      updated = await (await fetch(base + 'en/index.html')).text();
       if (updated.includes('Updated fixture content') && reload.mock.callCount() > 0) break;
       await setTimeout(100);
     }

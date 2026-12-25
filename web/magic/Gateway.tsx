@@ -1,13 +1,13 @@
-// The entrance (/magic/<lang>/): localized welcome narration, the edition picker and the choice
+// The entrance (at the site root, and /magic/<lang>/ for one edition): localized welcome narration, the edition picker and the choice
 // between worlds, in the approved gateway markup that reader.css styles. While it is shown,
 // <html data-gateway> is set. The narration never starts by itself: only its button plays it, and
 // leaving the entrance stops it.
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router';
 import { chooseEntranceLanguage } from '../entrance.ts';
 import { languages, readerName } from '../languages.ts';
 import type { Language } from '../languages.ts';
-import { isLanguage, loadPrefs, realUrl, savePrefs } from './prefs.ts';
+import { isLanguage, loadPrefs, magicUrl, realUrl, savePrefs } from './prefs.ts';
 import { t } from './t.ts';
 
 /** Sets the document's language, direction and title for an edition. */
@@ -20,15 +20,16 @@ export function useEdition(lang: Language) {
   }, [lang]);
 }
 
-/** Redirects /magic/ to the entrance of the visitor's edition: saved choice, country, browser. */
+/** Shows the entrance at the site root, in the visitor's edition: saved choice, country, browser. */
 export function ChooseEdition() {
-  const navigate = useNavigate();
+  const [lang, setLang] = useState<Language>();
   useEffect(() => {
     let live = true;
-    void chooseEntranceLanguage(loadPrefs().language).then((lang) => { if (live) navigate(`/${lang}/`, { replace: true }); });
+    void chooseEntranceLanguage(loadPrefs().language).then((chosen) => { if (live) setLang(chosen); });
     return () => { live = false; };
-  }, [navigate]);
-  return null;
+  }, []);
+  // Picking another edition here keeps the entrance at the root.
+  return lang ? <Gateway lang={lang} onPick={setLang} /> : null;
 }
 
 /** The entrance of one edition. */
@@ -37,7 +38,7 @@ export function Entrance() {
   return isLanguage(lang) ? <Gateway lang={lang} /> : <Navigate to="/" replace />;
 }
 
-function Gateway({ lang }: { lang: Language }) {
+function Gateway({ lang, onPick }: { lang: Language; onPick?: (code: Language) => void }) {
   const navigate = useNavigate();
   const welcome = useRef<HTMLAudioElement>(null);
   useEdition(lang);
@@ -54,14 +55,15 @@ function Gateway({ lang }: { lang: Language }) {
     prefs.world = world;
     // The music controller owns its default; choosing a world preserves the reader's preference.
     savePrefs(prefs);
-    if (world === 'magic') navigate(`/${lang}/index.html`);
+    if (world === 'magic') navigate(magicUrl(lang, 'index.html'));
     else location.assign(realUrl(lang));
   };
   const pick = (code: Language) => {
     const prefs = loadPrefs();
     prefs.language = code;
     savePrefs(prefs);
-    navigate(`/${code}/`);
+    if (onPick) onPick(code);
+    else navigate(magicUrl(code));
   };
 
   return (

@@ -4,8 +4,10 @@
 // reader.css.
 //
 // Routes, all plain browser history through React Router:
-//   /magic/                 picks an edition (saved choice, country, browser language)
-//   /magic/<lang>/          the entrance: welcome and the choice between worlds
+//   /                       the entrance in the visitor's edition (saved choice, country, browser
+//                           language): welcome and the choice between worlds
+//   /magic/                 returns to /
+//   /magic/<lang>/          the entrance of one edition
 //   /magic/<lang>/<path>    a chapter, at the same path mdBook gives its real page
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -22,11 +24,12 @@ applyTheme(storedTheme());
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <BrowserRouter basename="/magic">
+    <BrowserRouter>
       <Routes>
         <Route path="/" element={<ChooseEdition />} />
-        <Route path="/:lang" element={<Entrance />} />
-        <Route path="/:lang/*" element={<Reader />} />
+        <Route path="/magic" element={<Navigate to="/" replace />} />
+        <Route path="/magic/:lang" element={<Entrance />} />
+        <Route path="/magic/:lang/*" element={<Reader />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>

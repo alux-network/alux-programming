@@ -5,13 +5,14 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { chapterAssets } from '../public-assets.ts';
+import { editionRoot } from '../languages.ts';
 
 test('public media paths resolve from each chapter and the native print page', () => {
   const content = '<img class="section-image" src="/picture.png">\n\n![picture](/picture.png)';
   for (const lang of ['en', 'ar']) {
     for (const chapter of ['index.md', 'part/chapter.md', 'part/nested/chapter.md']) {
-      const edition = lang === 'en' ? '' : lang + '/';
-      const transformed = chapterAssets(content, chapter, lang);
+      const edition = lang + '/';
+      const transformed = chapterAssets(content, chapter);
       const links = [...transformed.matchAll(/(?:src="|\]\()([^"\)]+)/g)].map((m) => m[1]!);
       assert.equal(links.length, 2);
       for (const link of links) {
@@ -25,7 +26,7 @@ test('public media paths resolve from each chapter and the native print page', (
 
 test('public media normalization preserves code, external and relative links', () => {
   const content = ['```html', '<img src="/example.png">', '```', '`![example](/example.png)`', '![external](https://example.test/a.png)', '![cdn](//example.test/a.png)', '![local](../a.png)'].join('\n');
-  assert.equal(chapterAssets(content, 'part/chapter.md', 'ar'), content);
+  assert.equal(chapterAssets(content, 'part/chapter.md'), content);
 });
 
 test('literal Markdown examples are preserved across code forms and containers', () => {
@@ -41,19 +42,19 @@ test('literal Markdown examples are preserved across code forms and containers',
     `<script>const example = '<img src="/literal.png">';</script>`,
     '~~~html\n~~~not-a-closing-fence\n<img src="/literal.png">\n~~~',
   ];
-  for (const example of examples) assert.equal(chapterAssets(example, 'part/chapter.md', 'ar'), example, example);
+  for (const example of examples) assert.equal(chapterAssets(example, 'part/chapter.md'), example, example);
 });
 
 test('HTML normalization changes only the actual image source attribute', () => {
   const content = `<img title='src="/literal.png"' data-src="/lazy.png" src=/picture.png>`;
-  const transformed = chapterAssets(content, 'part/chapter.md', 'ar');
+  const transformed = chapterAssets(content, 'part/chapter.md');
   assert.equal(transformed, `<img title='src="/literal.png"' data-src="/lazy.png" src="../../picture.png">`);
-  assert.equal(chapterAssets(`<img src='/picture.png'>`, 'part/chapter.md', 'en'), '<img src="../picture.png">');
+  assert.equal(chapterAssets(`<img src='/picture.png'>`, 'part/chapter.md'), '<img src="../../picture.png">');
 });
 
 test('reference images are normalized without changing shared ordinary links', () => {
   const content = '![picture][asset]\n\n[ordinary link][asset]\n\n[asset]: /picture.png "Picture"';
-  const transformed = chapterAssets(content, 'part/chapter.md', 'ar');
+  const transformed = chapterAssets(content, 'part/chapter.md');
   assert.ok(transformed.includes('![picture](../../picture.png "Picture")'));
   assert.ok(transformed.includes('[ordinary link][asset]'));
   assert.ok(transformed.includes('[asset]: /picture.png "Picture"'));
@@ -82,13 +83,13 @@ test('the native preprocessor chain normalizes admonition images while preservin
     for (const lang of ['en', 'ar']) {
       execFileSync('mdbook', ['build'], { cwd: fixture, env: {
         ...process.env, MDBOOK_BOOK__LANGUAGE: lang, MDBOOK_BUILD__BUILD_DIR: 'out/' + lang,
-        MDBOOK_OUTPUT__HTML__SITE_URL: lang === 'en' ? '/' : '/ar/',
+        MDBOOK_OUTPUT__HTML__SITE_URL: editionRoot(lang),
       }, stdio: 'pipe' });
       for (const file of ['part/chapter.html', 'print.html']) {
         const html = await readFile(path.join(fixture, 'out', lang, 'html', file), 'utf8');
         const images = [...html.matchAll(/<img\b[^>]*\bsrc="([^"]+)"/g)].map((m) => m[1]!);
         assert.equal(images.length, 3, lang + '/' + file + ': every actual image is present');
-        const base = 'https://example.test/' + (lang === 'en' ? '' : lang + '/') + file;
+        const base = 'https://example.test' + editionRoot(lang) + file;
         for (const image of images) assert.equal(new URL(image, base).pathname, '/picture.png', lang + '/' + file);
         assert.ok(html.includes('&lt;img src="/literal.png"&gt;'), 'fenced example retains its literal path');
         assert.ok(html.includes('&lt;img src="/indented.png"&gt;'), 'indented example retains its literal path');
@@ -106,8 +107,8 @@ test('destination edits preserve multiline labels, titles and container prefixes
     '- ![multi\n  line](/picture.png)',
     '![a `]` name](/picture.png "Original title")',
     '[![picture](/picture.png)](/target)',
-  ]) assert.equal(chapterAssets(source, 'part/chapter.md', 'ar'), source.replace('/picture.png', '../../picture.png'));
+  ]) assert.equal(chapterAssets(source, 'part/chapter.md'), source.replace('/picture.png', '../../picture.png'));
   const source = '> ![multi\n> line][asset]\n\n[asset]: /picture.png "Title"';
-  assert.equal(chapterAssets(source, 'part/chapter.md', 'ar'), '> ![multi\n> line](../../picture.png "Title")\n\n[asset]: /picture.png "Title"');
-  assert.equal(chapterAssets('![picture](/picture.png)', 'part\\chapter.md', 'ar'), '![picture](../../picture.png)');
+  assert.equal(chapterAssets(source, 'part/chapter.md'), '> ![multi\n> line](../../picture.png "Title")\n\n[asset]: /picture.png "Title"');
+  assert.equal(chapterAssets('![picture](/picture.png)', 'part\\chapter.md'), '![picture](../../picture.png)');
 });

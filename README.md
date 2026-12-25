@@ -45,7 +45,7 @@ npm install
 npm start
 ```
 
-[Vite] serves the magic world's app from its source in `web/magic/` and everything else from `book/html`: the real world with English at the root and each translation under `/<lang>/`, and the files in `public/` at the root. It waits for every edition before accepting requests, rebuilds when the book's sources (`src/`, `theme/`, `book.toml`) change and reloads the page once the build is done.
+[Vite] serves the magic world's app from its source in `web/magic/` and everything else from `book/html`: the entrance at `/`, the real world with every edition under `/<lang>/` (English at `/en/`), and the files in `public/` at the root. It waits for every edition before accepting requests, rebuilds when the book's sources (`src/`, `theme/`, `book.toml`) change and reloads the page once the build is done.
 
 To work on one language with mdBook's own faster live reload (without `public/`, so fonts, art and audio are missing):
 
@@ -104,7 +104,7 @@ Localized repository introductions live in `docs/README.<lang>.md` and are linke
 
 ## Reader
 
-The book has two worlds, chosen at the entrance (`/magic/<lang>/`):
+The book has two worlds, chosen at the entrance (the site root `/`, or `/magic/<lang>/` for one edition):
 
 - **Real world:** mdBook's own site, unchanged except that the header title links to the entrance.
 - **Magic world:** a React app at `/magic/<lang>/<chapter>.html` that reads the edition's book JSON and shows it as a bound two-page volume, in mdBook's page structure styled by mdBook's stylesheets and `web/magic/reader.css`. CSS columns lay the chapter out as pages; arrow keys, Page Up/Down, Space and the buttons below the book turn a spread with a soft paper fold (StPageFlip), and turning past the last page folds into the next chapter. Callouts, math and code are rendered by mdbook-admonish, mdbook-katex and mdBook's highlight.js, as in the real world.

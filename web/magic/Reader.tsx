@@ -19,7 +19,7 @@ import { t as translate } from './t.ts';
 export function Reader() {
   const { lang, '*': page = '' } = useParams();
   if (!isLanguage(lang)) return <Navigate to="/" replace />;
-  if (!page) return <Navigate to={`/${lang}/`} replace />;
+  if (!page) return <Navigate to={magicUrl(lang)} replace />;
   return <Edition lang={lang} page={page} />;
 }
 
@@ -48,8 +48,8 @@ function Book({ lang, page, book }: { lang: Language; page: string; book: MagicB
   const prev = chapters[index - 1], next = chapters[index + 1];
   const firstPart = book.items.findIndex((item) => 'part' in item);
   const content = useMemo(() => ({ __html: chapter?.html ?? '' }), [chapter]);
-  const go = useRef((url: string) => navigate(url.replace(/^\/magic/, '')));
-  go.current = (url: string) => navigate(url.replace(/^\/magic/, ''));
+  const go = useRef((url: string) => navigate(url));
+  go.current = (url: string) => navigate(url);
 
   // The page's own state before first paint, as the approved template's head scripts set it.
   useLayoutEffect(() => {
@@ -109,7 +109,7 @@ function Book({ lang, page, book }: { lang: Language; page: string; book: MagicB
     }
   }, [page]);
 
-  if (!chapter) return <Navigate to={`/${lang}/index.html`} replace />;
+  if (!chapter) return <Navigate to={magicUrl(lang, 'index.html')} replace />;
 
   return (
     <>
