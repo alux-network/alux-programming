@@ -1,13 +1,14 @@
 // Chooses what an address shows. Every address is a page mdBook also wrote, or its magic counterpart,
 // so plain browser history and static hosting suffice:
-//   /<path>, /<lang>/<path>   a chapter in the real world, at mdBook's own address
-//   /magic/<lang>/<path>      the same chapter in the magic world
-//   /, /<lang>/               the entrance until this tab has passed it, then the first page
-//   /magic/<lang>/            the entrance
-//   /magic/                   the entrance of the visitor's edition
-import { useLocation } from 'react-router';
+//   /                      the entrance, in the visitor's edition
+//   /<lang>/<path>         a chapter in the real world, at mdBook's own address
+//   /magic/<lang>/<path>   the same chapter in the magic world
+//   /<lang>/               the entrance until this tab has passed it, then the first page
+//   /magic/<lang>/         the entrance
+// Any other address shows the 404 page a static host serves there, or returns to the root.
+import { Navigate, useLocation } from 'react-router';
 import { ChooseEdition, Gateway } from './Gateway.tsx';
-import { LoadPage } from './host.ts';
+import { hostPage, LoadPage, pagePath } from './host.ts';
 import { hasEntered, loadPrefs, parseUrl, worldUrl } from './prefs.ts';
 import { Reader } from './Reader.tsx';
 import { searchBound } from './search.ts';
@@ -26,7 +27,12 @@ addEventListener('popstate', () => {
 export function App() {
   const { pathname, hash } = useLocation();
   const { world, lang, page } = parseUrl(pathname);
-  if (!lang) return <ChooseEdition />;
+  if (!lang) {
+    // mdBook's root 404 page is the English edition's.
+    if (hostPage?.pathname === pagePath(pathname)) return <Reader world={world} lang="en" page={page} />;
+    if (pathname !== '/') return <Navigate to="/" replace />;
+    return searchBound() ? <LoadPage /> : <ChooseEdition />;
+  }
   const entrance = world === 'magic' ? !page : page === 'index.html' && (hash === '#worlds' || !hasEntered());
   // mdBook's search serves one edition's chapters from its first use until the page unloads, so
   // coming back to the entrance, or to another edition through history, is a page load.

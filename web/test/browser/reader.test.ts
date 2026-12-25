@@ -114,18 +114,20 @@ for (const profile of selected) {
     }
     const plays = () => page.evaluate(() => (window as any).plays as string[]);
 
-    test('/magic/ opens the entrance of the visitor country edition', async () => {
+    test('/magic/ returns to the root, the entrance of the visitor country edition', async () => {
       await visit('DE');
       await page.goto(base + '/magic/');
-      await page.waitForURL(base + '/magic/de/');
-      assert.equal(await page.locator('[data-world="magic"] strong').innerText(), uiStrings.de!['Magic world']);
-      assert.equal(await page.evaluate(() => document.documentElement.lang), 'de');
+      await page.waitForURL(base + '/');
+      await page.waitForFunction(() => document.documentElement.lang === 'de');
+      assert.equal(await page.locator('.world-choice.magic strong').innerText(), uiStrings.de!['Magic world']);
+      await page.locator('.language-picker').selectOption('ja');
+      await page.waitForFunction(() => document.documentElement.lang === 'ja');
+      assert.equal(page.url(), base + '/', 'another edition keeps the entrance at the root');
     });
 
     test('the site opens with the choice of worlds and its welcome', async () => {
       await visit('CN');
       await page.goto(base + '/');
-      await page.waitForURL(base + '/zh/');
       await page.locator('#gateway').waitFor();
       await page.waitForFunction(() => (window as any).plays.length > 0);
       assert.deepEqual([...new Set(await plays())], [base + '/audio/welcome/zh.mp3'], 'the welcome of the detected edition starts by itself');
@@ -144,14 +146,17 @@ for (const profile of selected) {
       await page.waitForURL(base + '/magic/zh/index.html');
       await chapterReady(page);
       assert.ok((await plays()).some((src) => src.endsWith('/audio/forest-breath.mp3')), 'the magic world opens with its music');
-      await page.goto(base + '/');
+      await page.goto(base + '/zh/');
       await page.waitForURL(base + '/magic/zh/index.html');
-      assert.equal(await page.locator('#gateway').count(), 0, 'the entrance is passed once per tab');
+      assert.equal(await page.locator('#gateway').count(), 0, "an edition's entrance is passed once per tab");
+      await page.goto(base + '/');
+      await page.locator('#gateway').waitFor();
+      assert.equal(page.url(), base + '/', 'the root is always the entrance');
     });
 
     test('the real world is the same reader on one scrolling page', async () => {
       await visit();
-      await page.goto(`${base}/${longChapter}`);
+      await page.goto(`${base}/en/${longChapter}`);
       await chapterReady(page);
       assert.equal(await page.evaluate(() => document.documentElement.dataset.world), 'real', 'a new visitor reads the real world');
       for (const control of ['#theme-toggle', '#music-toggle', '#bookmark-toggle', '#text-larger', '#world-toggle', '#language-toggle']) {
@@ -167,25 +172,25 @@ for (const profile of selected) {
       const position = await page.evaluate(() => { (window as any).same = true; (document.activeElement as HTMLElement).blur(); scrollTo(0, 2000); return scrollY; });
       await page.keyboard.press('ArrowRight');
       const next = chapters[chapters.findIndex((c) => c.file === longChapter) + 1]!.file;
-      await page.waitForURL(`${base}/${next}`);
+      await page.waitForURL(`${base}/en/${next}`);
       await chapterReady(page);
       assert.equal(await page.evaluate(() => (window as any).same), true, 'chapters open without a page load');
       assert.equal(await page.evaluate(() => scrollY), 0, 'a new chapter opens at its beginning');
       await page.goBack();
-      await page.waitForURL(`${base}/${longChapter}`);
+      await page.waitForURL(`${base}/en/${longChapter}`);
       await chapterReady(page);
       const restored = await page.evaluate(() => scrollY);
       assert.ok(Math.abs(restored - position) < 60, `returning restores the progress: ${restored} for ${position}`);
 
       const id = await page.locator('main.leaves h2[id]').last().getAttribute('id');
-      await page.goto(`${base}/${longChapter}#${id}`);
+      await page.goto(`${base}/en/${longChapter}#${id}`);
       await chapterReady(page);
       assert.ok(await page.locator('#' + id).evaluate((heading) => { const { top } = heading.getBoundingClientRect(); return top > -2 && top < innerHeight; }));
     });
 
     test('switching worlds keeps the page, its chapter and one audio element', async () => {
       await visit();
-      await page.goto(`${base}/${longChapter}`);
+      await page.goto(`${base}/en/${longChapter}`);
       await chapterReady(page);
       await page.evaluate(() => { (window as any).audio = document.getElementById('music'); });
       const music = () => page.locator('#music-toggle').getAttribute('aria-pressed');
@@ -194,12 +199,12 @@ for (const profile of selected) {
       await page.waitForURL(`${base}/magic/en/${longChapter}`);
       await chapterReady(page);
       assert.equal(await music(), 'true', 'entering the magic world starts its music');
-      await page.goto(`${base}/${longChapter}`);
+      await page.goto(`${base}/en/${longChapter}`);
       await page.waitForURL(`${base}/magic/en/${longChapter}`);
       await chapterReady(page);
       await page.evaluate(() => { (window as any).audio = document.getElementById('music'); });
       await page.click('#world-toggle');
-      await page.waitForURL(`${base}/${longChapter}`);
+      await page.waitForURL(`${base}/en/${longChapter}`);
       await chapterReady(page);
       assert.equal(await music(), 'false', 'the real world stops it');
       assert.equal(await page.evaluate(() => (window as any).audio === document.getElementById('music')), true, 'without a page load');
@@ -207,10 +212,10 @@ for (const profile of selected) {
 
     test('going back stays in the world last chosen', async () => {
       await visit();
-      await page.goto(`${base}/${chapters[1]!.file}`);
+      await page.goto(`${base}/en/${chapters[1]!.file}`);
       await chapterReady(page);
       await page.keyboard.press('ArrowRight');
-      await page.waitForURL(`${base}/${chapters[2]!.file}`);
+      await page.waitForURL(`${base}/en/${chapters[2]!.file}`);
       await chapterReady(page);
       await page.click('#world-toggle');
       await page.waitForURL(`${base}/magic/en/${chapters[2]!.file}`);
@@ -234,7 +239,7 @@ for (const profile of selected) {
         await page.locator('#searchresults li').first().waitFor();
         await page.keyboard.press('Escape');
       };
-      await page.goto(base + '/#worlds');
+      await page.goto(base + '/en/#worlds');
       await page.locator('.world-choice.real').click();
       await finds('algebra');
       await sidebar(page);
@@ -253,7 +258,7 @@ for (const profile of selected) {
 
     test('a search result in the open chapter moves to its heading, and results follow the world', async () => {
       await visit();
-      await page.goto(`${base}/${longChapter}`);
+      await page.goto(`${base}/en/${longChapter}`);
       await chapterReady(page);
       await page.keyboard.press('Control+k');
       await page.fill('#searchbar', 'denotational');
@@ -278,7 +283,7 @@ for (const profile of selected) {
 
     test('printing shows the whole chapter in both worlds', async () => {
       await visit();
-      for (const world of ['', 'magic/en/']) {
+      for (const world of ['en/', 'magic/en/']) {
         await page.goto(base + '/' + world + longChapter);
         await chapterReady(page);
         await page.emulateMedia({ media: 'print' });
@@ -296,12 +301,12 @@ for (const profile of selected) {
       const plain = await browser.newContext({ ...profile.options, javaScriptEnabled: false });
       try {
         const document = await plain.newPage();
-        await document.goto(`${base}/${longChapter}`);
+        await document.goto(`${base}/en/${longChapter}`);
         assert.ok(await document.locator('main h1').isVisible());
         assert.ok(await document.locator('a[rel="next"]').isVisible());
       } finally { await plain.close(); }
       for (const file of ['404.html', 'print.html']) {
-        await page.goto(`${base}/${file}`);
+        await page.goto(`${base}/en/${file}`);
         await page.locator('#menu-bar').waitFor();
         assert.equal(await page.evaluate(() => document.documentElement.dataset.world), 'real');
         assert.ok((await page.locator('main.leaves').innerText()).length > 20, file);
@@ -590,7 +595,7 @@ for (const profile of selected) {
       }
       await page.goto(base + '/magic/en/');
       await page.locator('.world-choice.real').click();
-      await page.waitForURL(base + '/index.html');
+      await page.waitForURL(base + '/en/index.html');
       await chapterReady(page);
       await pressed(false);
     });

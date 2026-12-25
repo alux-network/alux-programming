@@ -38,9 +38,7 @@ export function Reader({ world, lang, page }: { world: World; lang: Language; pa
   if (chaptersOf(book).some((c) => c.path === page)) {
     if (arriving && world === 'real') {
       const saved = loadPrefs();
-      // The site root has no language of its own; every other address states one.
-      const edition = lang === 'en' && page === 'index.html' ? saved.language ?? lang : lang;
-      const to = worldUrl(saved.world ?? world, edition, page);
+      const to = worldUrl(saved.world ?? world, lang, page);
       if (to !== worldUrl(world, lang, page)) return <Navigate to={to + search + hash} replace />;
     }
   } else if (host) world = printing ? 'real' : loadPrefs().world ?? world;

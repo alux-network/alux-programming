@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { parseFragment, serialize } from 'parse5';
 import type { MagicItem } from '../magic-book.ts';
 import type { Language } from '../languages.ts';
-import { languages, readerName } from '../languages.ts';
+import { editionRoot, languages, readerName } from '../languages.ts';
 import { mdbook } from '../mdbook.ts';
 
 interface Chapter {
@@ -99,9 +99,13 @@ const attr = (html: string, tag: RegExp) => [...html.matchAll(tag)].map((m) => m
 /** Every problem found in the built site at `root`, compared with the expected editions. */
 export function verifySite(root: string, editions: Edition[]): string[] {
   const problems: string[] = [];
-  // Other editions are subdirectories of the English one, so English skips them when listing pages,
-  // and so does the magic world, which has its own routes under /magic/.
-  const otherEditions = new Set([...languages.map((l) => l.code).filter((c) => c !== 'en'), 'magic']);
+  // The site root is the entrance: the magic app's page, which chooses the edition. Every edition
+  // lives at its own directory, and static hosts serve the root 404.html for missing addresses.
+  const app = path.join(root, 'magic/index.html');
+  if (!existsSync(path.join(root, 'index.html')) || !existsSync(app) ||
+    readFileSync(path.join(root, 'index.html'), 'utf8') !== readFileSync(app, 'utf8'))
+    problems.push('index.html: the site root is not the entrance (the magic app page)');
+  if (!existsSync(path.join(root, '404.html'))) problems.push('404.html: missing at the site root');
   const ids = new Map<string, Set<string>>();
   const idsOf = (file: string) => {
     let found = ids.get(file);
@@ -113,7 +117,7 @@ export function verifySite(root: string, editions: Edition[]): string[] {
   };
 
   for (const edition of editions) {
-    const base = edition.lang === 'en' ? root : path.join(root, edition.lang);
+    const base = path.join(root, editionRoot(edition.lang));
     if (!existsSync(base)) {
       problems.push(`${edition.lang}: edition is missing`);
       continue;
@@ -140,7 +144,7 @@ export function verifySite(root: string, editions: Edition[]): string[] {
 
     const expected = new Map(edition.pages.map((page) => [page.file, page]));
     for (const file of bookPages) expected.set(file, { file, title: '' });
-    const actual = new Set(htmlFiles(base, edition.lang === 'en' ? otherEditions : new Set()));
+    const actual = new Set(htmlFiles(base, new Set()));
     for (const file of expected.keys()) if (!actual.has(file)) problems.push(`${edition.lang}: missing page ${file}`);
     for (const file of actual) if (!expected.has(file)) problems.push(`${edition.lang}: unexpected page ${file}`);
 

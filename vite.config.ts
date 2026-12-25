@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import type { HtmlTagDescriptor, Plugin, ViteDevServer } from 'vite';
 import { defineConfig, normalizePath } from 'vite';
 import type { MagicItem } from './web/magic-book.ts';
+import { editionRoot, languages } from './web/languages.ts';
 import { buildBook, replaceDirectory } from './web/mdbook.ts';
 
 // Sources belong to this repository; the book and its output to the working directory, which the
@@ -26,9 +27,11 @@ const types: Record<string, string> = {
   '.ttf': 'font/ttf', '.eot': 'application/vnd.ms-fontobject', '.txt': 'text/plain', '.xml': 'application/xml',
 };
 
-/** Copies the app's page to every route a visitor may open directly, so static hosting serves them. */
+/** Copies the app's page to every route a visitor may open directly, so static hosting serves them:
+ * the site root (the edition chooser) and every magic route. */
 async function writeMagicRoutes(site: string) {
   const page = join(site, 'magic/index.html');
+  await copyFile(page, join(site, 'index.html'));
   for (const file of await readdir(join(site, 'magic/data'))) {
     const lang = basename(file, '.json');
     const { items } = JSON.parse(await readFile(join(site, 'magic/data', file), 'utf8')) as { items: MagicItem[] };
@@ -48,9 +51,11 @@ async function writeMagicRoutes(site: string) {
  * book's own pages, whose template (theme/index.hbs) lists them.
  */
 async function mdbookHead(site: string): Promise<HtmlTagDescriptor[]> {
-  const page = await readFile(join(site, 'index.html'), 'utf8');
+  // mdBook's shared files are identical in every edition; the first edition's pages link them.
+  const first = editionRoot(languages[0].code);
+  const page = await readFile(join(site, first, 'index.html'), 'utf8');
   const head = page.slice(0, page.indexOf('</head>'));
-  const absolute = (url: string) => /^(?:[a-z]+:|\/)/i.test(url) ? url : '/' + url.replace(/^\.\//, '');
+  const absolute = (url: string) => /^(?:[a-z]+:|\/)/i.test(url) ? url : first + url.replace(/^\.\//, '');
   const tags: HtmlTagDescriptor[] = [];
   for (const [tag] of head.matchAll(/<link rel="stylesheet"[^>]*>/g)) {
     const attrs: Record<string, string> = {};
@@ -137,8 +142,8 @@ function mdbook(): Plugin {
     async configureServer(server) {
       server.middlewares.use(async (request, response, next) => {
         const path = decodeURIComponent(new URL(request.url ?? '/', 'http://dev').pathname);
-        // Every page of the magic world is its app; React Router reads the path.
-        if (path.startsWith('/magic/') && !path.startsWith('/magic/data/') && (!extname(path) || path.endsWith('.html'))) {
+        // The site root and every page of the magic world are the app; React Router reads the path.
+        if (path === '/' || path === '/index.html' || path.startsWith('/magic/') && !path.startsWith('/magic/data/') && (!extname(path) || path.endsWith('.html'))) {
           request.url = '/magic/index.html';
           return next();
         }

@@ -20,6 +20,7 @@ Edition = Language -> Book          (localize: swap content and names, keep path
 Site    = Edition per language, rendered to pages at /<lang>/<path>.html
 Reader  = Edition -> book JSON -> React app: World -> page, real at the site's addresses,
           magic (spreads or continuous) at /magic/<lang>/<path>
+Root    = the entrance (/), in the visitor's edition, offering both worlds
 ```
 
 The primitives are `SUMMARY.md` with the English chapters, `languages.ts`, and the translations. Everything else is an interpretation of them:
@@ -60,7 +61,7 @@ Preserve the reader's product intent through architecture changes:
 - Code: a labeled copy button that acknowledges the copy, listings that leave room for prose, and runs that keep the listing's height.
 - Turns: paper folds visibly while the cover, binding, gutter and ribbon stay fixed. Text, selection, links, controls and media keep their native actions. Reduced motion reveals the destination directly.
 - Music: one reading track continues across chapters and worlds, with direct play/pause and volume. Choosing magic turns it on and choosing real turns it off; the toggle then holds until the next choice of world. Welcome narration starts by itself on the entrance, or with the first interaction where the browser blocks autoplay, and stops when a world is entered.
-- Entrance and identity: the site opens with the choice of world, once per tab. Balanced world choices, localized welcome, country/browser-language fallback and a remembered manual edition. The logo returns to the entrance; page identity comes from each edition's `readerName`.
+- Entrance and identity: the site root `/` is always the entrance; an edition's own address (`/<lang>/`) opens with it once per tab. Balanced world choices, localized welcome, country/browser-language fallback and a remembered manual edition. The logo returns to the entrance; page identity comes from each edition's `readerName`.
 - Content: mdBook's chapters, after its preprocessors (localize, admonish, katex), are the reader's content, rendered to the same HTML mdBook's page holds (a site-test law); links between chapters are app routes with plain browser history. Pagination describes only the current chapter, with local scrolling for code, tables and math.
 
 ## Layout
@@ -71,7 +72,7 @@ src/**/*.<lang>.md  translations, next to their English chapter
 theme/          index.hbs (a thin page: the chapter and what the reader needs from the build), head.hbs, index.css, favicons
 web/            TypeScript, run by Node directly (type stripping) or bundled by Vite
 web/magic/      the reader: React app for both worlds (App.tsx addresses, Gateway.tsx entrance, Reader.tsx markup), chapter.ts (paging, folds, controls), chrome.ts (mdBook's page behavior), music.ts, search.ts, reader.css
-magic/index.html  the magic world's page; the build copies it to every /magic/<lang>/<path>
+magic/index.html  the app's own page; the build copies it to the site root and every /magic/<lang>/<path>
 web/test/       node:test suites
 public/         static files served at the site root: images, fonts, audio, social cards
 vite.config.ts  builds the book, then the reader app, /reader.js and public/ into book/html
@@ -164,10 +165,10 @@ The **📚 Extended browser tests** GitHub workflow runs only through `workflow_
 
 - `dev.test.ts`: startup waits for a complete initial edition build; a real watched edit triggers a rebuild, including Windows paths.
 - `public-assets.test.ts`: chapter-relative image paths for native print rendering, literal code preservation, exact HTML source attributes and reference images; a native preprocessor fixture checks admonitions in chapter and print pages.
-- `site.test.ts`: the built site against the editions derived from mdBook's book JSON (`book-json.ts` renderer): pages, `lang`/`dir`, titles, links, assets and anchors, that every page loads the reader, the magic world's book and routes, and each magic chapter's HTML equal to mdBook's page content, plus broken-copy negative tests.
+- `site.test.ts`: the built site against the editions derived from mdBook's book JSON (`book-json.ts` renderer): the root as the entrance with a root 404 page, pages, `lang`/`dir`, titles, links, assets and anchors, that every page loads the reader, the magic world's book and routes, and each magic chapter's HTML equal to mdBook's page content, plus broken-copy negative tests.
 - `translations.test.ts`: each translation keeps its English chapter's code, math, link targets, media and heading levels.
 - `build.test.ts`: two complete mdBook + Vite builds are identical; a failed app bundle preserves the previous site. `mdbook.test.ts` checks directory replacement and rollback. `stpageflip-adapter.test.ts` checks the pinned dependency version without a browser; `browser/stpageflip-adapter.test.ts` checks the installed HTML engine and broken-hook counterexamples in the extended suite.
-- `browser/reader.test.ts` (extended suite): both worlds and the entrance in Chromium, Firefox and WebKit, plus Android/iPhone simulations, against `vite preview`. `prefs.test.ts` checks addresses, the music of a chosen world and stored bookmarks without a browser. Routes come from `expectedSite()`; no copied page list. `npm run test:browser` requires all three pinned Playwright engines (`npx playwright install chromium firefox webkit`); missing engines fail instead of skipping. `ALUX_BROWSER_PROFILE` optionally selects one named profile for diagnosis. Media playback is stubbed in the page, so no audio device is needed. Visual design and physical-device acceptance are not asserted.
+- `browser/reader.test.ts` (extended suite): both worlds and the entrance in Chromium, Firefox and WebKit, plus Android/iPhone simulations, against `vite preview`. `prefs.test.ts` checks addresses, the music of a chosen world and stored bookmarks (one per edition and page, each edition listing its own) without a browser. Routes come from `expectedSite()`; no copied page list. `npm run test:browser` requires all three pinned Playwright engines (`npx playwright install chromium firefox webkit`); missing engines fail instead of skipping. `ALUX_BROWSER_PROFILE` optionally selects one named profile for diagnosis. Media playback is stubbed in the page, so no audio device is needed. Visual design and physical-device acceptance are not asserted.
 
 A new check goes into `verifySite` or `protectedContent` together with a negative test. Derive expected routes from `expectedSite()`; never hardcode a page list.
 
@@ -205,7 +206,7 @@ A new check goes into `verifySite` or `protectedContent` together with a negativ
 
 ## Reader continuity
 
-The alux-reader preferences (`web/magic/prefs.ts`) retain the manual language, the reading mode, the last world, text size, bookmarks and normalized progress keyed by edition and chapter. Explicit fragments and bookmarks take precedence on entry; changing size, mode or world keeps the current progress. The print page uses the real layout without changing the saved world. Sidebar chapter selections always open the chapter at its beginning, including the current chapter. Folios are chapter-local. Responsive relayout preserves normalized progress. Search is mdBook's, with the edition's own index; do not create a second content index.
+The alux-reader preferences (`web/magic/prefs.ts`) retain the manual language, the reading mode, the last world, text size, and bookmarks and normalized progress, both keyed by edition and chapter. Explicit fragments and bookmarks take precedence on entry; changing size, mode or world keeps the current progress. The print page uses the real layout without changing the saved world. Sidebar chapter selections always open the chapter at its beginning, including the current chapter. Folios are chapter-local. Responsive relayout preserves normalized progress. Search is mdBook's, with the edition's own index; do not create a second content index.
 
 ## Attribution
 

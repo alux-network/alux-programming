@@ -45,7 +45,7 @@ npm install
 npm start
 ```
 
-[Vite] serves the reader app from its source in `web/magic/` and everything else from `book/html`: mdBook's pages with English at the root and each translation under `/<lang>/`, and the files in `public/` at the root. It waits for every edition before accepting requests, rebuilds when the book's sources (`src/`, `theme/`, `book.toml`) change and reloads the page once the build is done.
+[Vite] serves the reader app from its source in `web/magic/` and everything else from `book/html`: the entrance at `/`, mdBook's pages with every edition under `/<lang>/` (English at `/en/`), and the files in `public/` at the root. It waits for every edition before accepting requests, rebuilds when the book's sources (`src/`, `theme/`, `book.toml`) change and reloads the page once the build is done.
 
 ### Build
 
@@ -98,7 +98,7 @@ Localized repository introductions live in `docs/README.<lang>.md` and are linke
 
 ## Reader
 
-The book has two worlds, chosen at the entrance and switched from the toolbar. One React app (`web/magic/`) presents both: it reads the edition's book JSON and shows it in mdBook's page structure, styled by mdBook's stylesheets and `web/magic/reader.css`.
+The book has two worlds, chosen at the entrance (the site root `/`) and switched from the toolbar. One React app (`web/magic/`) presents both: it reads the edition's book JSON and shows it in mdBook's page structure, styled by mdBook's stylesheets and `web/magic/reader.css`.
 
 - **Real world:** the chapter as one scrolling page in book typography, at mdBook's own address. Without scripts the same page shows the plain chapter.
 - **Magic world:** a bound two-page volume at `/magic/<lang>/<chapter>.html`. CSS columns lay the chapter out as pages; arrow keys, Page Up/Down, Space and the buttons below the book turn a spread with a soft paper fold (StPageFlip), and turning past the last page folds into the next chapter. Callouts, math and code are rendered by mdbook-admonish, mdbook-katex and mdBook's highlight.js, as in the real world.

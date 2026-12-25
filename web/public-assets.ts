@@ -10,9 +10,10 @@ import { parseFragment } from 'parse5';
 import type { DefaultTreeAdapterTypes } from 'parse5';
 
 /** Rewrites root-relative image URLs without serializing the surrounding chapter. */
-export function chapterAssets(content: string, chapter: string, lang: string): string {
+export function chapterAssets(content: string, chapter: string): string {
   const depth = path.posix.dirname(chapter.replaceAll('\\', '/')).split('/').filter((part) => part !== '.').length;
-  const prefix = '../'.repeat(depth + (lang === 'en' ? 0 : 1)) || './';
+  // Every edition is one directory below the site root (/<lang>/).
+  const prefix = '../'.repeat(depth + 1);
   const root = fromMarkdown(content);
   const images = new Map<number, { labelEnd: number; destination?: { start: number; end: number } }>();
   const stack: number[] = [];

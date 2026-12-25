@@ -46,13 +46,13 @@ describe('the verifier reports', () => {
   });
   test('a wrong HTML language', () => {
     const dir = copy();
-    const file = path.join(dir, chapter);
+    const file = path.join(dir, 'en', chapter);
     writeFileSync(file, readFileSync(file, 'utf8').replace('<html lang="en"', '<html lang="zh"'));
     assert.ok(verify(dir).includes(`en/${chapter}: lang is zh, expected en`));
   });
   test('a wrong HTML direction', () => {
     const dir = copy();
-    const file = path.join(dir, chapter);
+    const file = path.join(dir, 'en', chapter);
     writeFileSync(file, readFileSync(file, 'utf8').replace('dir="ltr"', 'dir="rtl"'));
     assert.ok(verify(dir).includes(`en/${chapter}: dir is rtl`));
   });
@@ -66,12 +66,12 @@ describe('the verifier reports', () => {
   });
   test('a removed chapter page', () => {
     const dir = copy();
-    rmSync(path.join(dir, chapter));
+    rmSync(path.join(dir, 'en', chapter));
     assert.ok(verify(dir).includes(`en: missing page ${chapter}`));
   });
   test('an unexpected page', () => {
     const dir = copy();
-    writeFileSync(path.join(dir, 'stray.html'), '<html></html>');
+    writeFileSync(path.join(dir, 'en', 'stray.html'), '<html></html>');
     assert.ok(verify(dir).includes('en: unexpected page stray.html'));
   });
   test('a renamed source chapter', () => {
@@ -82,13 +82,13 @@ describe('the verifier reports', () => {
   });
   test('a broken anchor', () => {
     const dir = copy();
-    const file = path.join(dir, 'index.html');
+    const file = path.join(dir, 'en', 'index.html');
     writeFileSync(file, readFileSync(file, 'utf8').replace('</main>', '<a href="#no-such-heading">x</a></main>'));
     assert.ok(verify(dir).some((p) => p.includes('broken anchor #no-such-heading')));
   });
   test('a page without the reader', () => {
     const dir = copy();
-    const file = path.join(dir, chapter);
+    const file = path.join(dir, 'en', chapter);
     writeFileSync(file, readFileSync(file, 'utf8').replace('src="/reader.js"', 'src="/favicon.svg"'));
     assert.ok(verify(dir).includes(`en/${chapter}: does not load the reader`));
   });
@@ -124,7 +124,7 @@ describe('the verifier reports', () => {
   for (const generated of ['404.html', 'print.html', 'toc.html']) {
     test('broken links, assets and anchors in ' + generated, () => {
       const dir = copy();
-      const file = path.join(dir, generated);
+      const file = path.join(dir, 'en', generated);
       const broken = '<a href="missing-generated.html">x</a><img src="missing-generated.png"><a href="#missing-generated-heading">x</a>';
       writeFileSync(file, readFileSync(file, 'utf8').replace('</body>', broken + '</body>'));
       const problems = verify(dir);
@@ -135,9 +135,19 @@ describe('the verifier reports', () => {
   }
   test('a domain substituted for the entrance bookmark name', () => {
     const dir = copy();
-    const file = path.join(dir, 'index.html');
+    const file = path.join(dir, 'en', 'index.html');
     writeFileSync(file, readFileSync(file, 'utf8').replace(/<title>[^<]*<\/title>/, '<title>programming.alux.network</title>'));
     assert.ok(verify(dir).some((p) => p.startsWith('en/index.html: title')));
+  });
+  test('a site root that is not the entrance', () => {
+    const dir = copy();
+    writeFileSync(path.join(dir, 'index.html'), readFileSync(path.join(dir, 'en', 'index.html')));
+    assert.ok(verify(dir).includes('index.html: the site root is not the entrance (the magic app page)'));
+  });
+  test('a site without a root 404 page', () => {
+    const dir = copy();
+    rmSync(path.join(dir, '404.html'));
+    assert.ok(verify(dir).includes('404.html: missing at the site root'));
   });
   test('a wrong title', () => {
     const retitled = { ...english, pages: english.pages.map((p) => (p.file === chapter ? { ...p, title: 'Another title' } : p)) };

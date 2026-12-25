@@ -14,7 +14,7 @@ import { applyTheme, prepareCode } from './chrome.ts';
 import { pagePath, printing } from './host.ts';
 import { startMusic } from './music.ts';
 import type { Prefs, World } from './prefs.ts';
-import { chooseWorld, parseUrl, worldUrl } from './prefs.ts';
+import { adoptBookmarks, chooseWorld, editionBookmarks, parseUrl, worldUrl } from './prefs.ts';
 import { t as translate } from './t.ts';
 
 export interface ChapterContext {
@@ -514,15 +514,18 @@ export function bindChapter(ctx: ChapterContext): () => void {
 
   // Bookmarks are chapters, kept by their path inside the edition so they work in every language.
   const bookmarkButton = $('bookmark-toggle');
-  const marked = () => prefs.bookmarks.some((b) => b.page === page);
+  // Bookmarks belong to an edition: each edition lists only its own pages, with their own titles.
+  prefs.bookmarks = adoptBookmarks(prefs.bookmarks, lang);
+  const own = () => editionBookmarks(prefs.bookmarks, lang);
+  const marked = () => own().some((b) => b.page === page);
   /** Redraws the bookmark button, count and dialog list from prefs. */
   function renderBookmarks() {
     label(bookmarkButton, marked() ? 'Bookmarked' : 'Add bookmark');
     bookmarkButton.setAttribute('aria-pressed', String(marked()));
     bookmarkButton.querySelector('i')!.className = marked() ? 'fa fa-bookmark' : 'fa fa-bookmark-o';
     $('bookmark-label').textContent = t(marked() ? 'Bookmarked' : 'Add bookmark');
-    $('bookmark-count').textContent = String(prefs.bookmarks.length);
-    $('bookmark-list').replaceChildren(...prefs.bookmarks.map((b) => {
+    $('bookmark-count').textContent = String(own().length);
+    $('bookmark-list').replaceChildren(...own().map((b) => {
       const item = document.createElement('li');
       const link = document.createElement('a');
       link.href = worldUrl(world, lang, b.page);
@@ -541,13 +544,13 @@ export function bindChapter(ctx: ChapterContext): () => void {
       item.append(link, remove);
       return item;
     }));
-    $('bookmarks').classList.toggle('is-empty', prefs.bookmarks.length === 0);
+    $('bookmarks').classList.toggle('is-empty', own().length === 0);
   }
   bookmarkButton.addEventListener('click', () => {
     const heading = main.querySelector('h1')?.textContent?.trim() || document.title;
     prefs.bookmarks = marked()
-      ? prefs.bookmarks.filter((b) => b.page !== page)
-      : [...prefs.bookmarks, { page, title: heading }];
+      ? prefs.bookmarks.filter((b) => b.lang !== lang || b.page !== page)
+      : [...prefs.bookmarks, { lang, page, title: heading }];
     save();
     renderBookmarks();
   }, { signal });
