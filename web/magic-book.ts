@@ -1,4 +1,4 @@
-// mdBook renderer for the reader app: writes the book it receives, after the preprocessors, as
+// mdBook renderer for the magic world: writes the book it receives, after the preprocessors, as
 // <destination>/book.json in the shape the magic app reads (MagicBook in web/magic/book.ts).
 //
 // mdbook.ts enables it for every edition (MDBOOK_OUTPUT__MAGIC__COMMAND) and copies the file to

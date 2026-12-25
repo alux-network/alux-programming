@@ -1,7 +1,7 @@
-// Search is mdBook's own: its searcher.js, elasticlunr and the edition's search index (linked by
-// the edition's pages, theme/index.hbs), bound to the search markup Reader.tsx renders. The searcher
-// binds once per page load, so App.tsx loads the page again for the entrance or another edition.
-// Its result links carry ?highlight=; it marks those words when a
+// Search in the magic world is mdBook's own: its searcher.js, elasticlunr and the edition's search
+// index (listed in #mdbook-assets by vite.config.ts), bound to the search markup Reader.tsx
+// renders, as in the approved reader. The searcher binds once per page load, so changing the
+// edition loads the page again. Its result links carry ?highlight=; it marks those words when a
 // chapter opens (markSearchTerms) as it does on a page load.
 //
 // Additions, also the approved reader's: CJK queries match by substring (elasticlunr's tokenizer
@@ -9,8 +9,6 @@
 // keyup (paste, voice, IME) still searches, the header counts results, and a click on the modal's
 // backdrop closes it.
 import type { Language } from '../languages.ts';
-import { parseUrl, worldUrl } from './prefs.ts';
-import type { World } from './prefs.ts';
 import { t as translate } from './t.ts';
 
 interface SearchDocument { title?: string; body?: string; breadcrumbs?: string }
@@ -27,21 +25,14 @@ declare global {
 }
 
 let loaded: Language | undefined;
-let loading = Promise.resolve();
-
-/** The edition mdBook's search is bound to since this page loaded, if any. */
-export const searchBound = () => loaded;
 
 /** Loads mdBook's searcher for the edition once the search markup is in the page. */
-async function loadSearcher(lang: Language) {
+function loadSearcher(lang: Language) {
+  if (loaded) return;
   loaded = lang;
-  // The files' names carry content hashes, which the edition's own first page links.
-  const first = new URL(worldUrl('real', lang), location.href);
-  const response = await fetch(first).catch(() => undefined);
-  if (!response?.ok || !window.elasticlunr) { loaded = undefined; return; }
-  const page = new DOMParser().parseFromString(await response.text(), 'text/html');
-  const asset = (id: string) =>
-    new URL(page.querySelector('template')?.content.getElementById(id)?.getAttribute('src') ?? '', first).pathname;
+  const assets = JSON.parse(document.getElementById('mdbook-assets')?.textContent ?? '{}') as
+    { searcher?: string; searchIndex?: Record<string, string> };
+  if (!assets.searcher || !window.elasticlunr) return;
   // mdBook's search delegates matching to elasticlunr; extend that one operation for CJK substrings
   // so its result rendering, cache, keyboard handling and history stay native.
   const cjkQuery = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;
@@ -56,30 +47,26 @@ async function loadSearcher(lang: Language) {
         ? [{ ref, doc, score: tokens.every((token) => title.includes(token)) ? 2 : 1 }] : [];
     }).sort((a, b) => b.score - a.score);
   };
-  window.path_to_searchindex_js = asset('mdbook-searchindex');
+  // The searcher prefixes result links with path_to_root: results open in the magic world.
+  window.path_to_root = `/magic/${lang}/`;
+  window.path_to_searchindex_js = assets.searchIndex?.[lang];
   const script = document.createElement('script');
-  script.src = asset('mdbook-searcher');
+  script.src = assets.searcher;
   document.head.append(script);
-  await new Promise((resolve) => { script.onload = script.onerror = resolve; });
 }
 
-/** Marks a search result's words in the chapter, as mdBook's searcher does on a page load. A new
- * chapter also retries a searcher that could not be loaded. */
-export function markSearchTerms(lang: Language) {
-  if (!loaded) loading = loadSearcher(lang);
+/** Marks a search result's words in the chapter, as mdBook's searcher does on a page load. */
+export function markSearchTerms() {
   if (new URL(location.href).searchParams.has('highlight')) (window.onpopstate as (() => void) | null)?.();
 }
 
-/** Binds the approved additions to mdBook's search; returns the teardown. */
+/** Binds the approved additions to mdBook's search and loads it; returns the teardown. */
 export function bindSearch(lang: Language): () => void {
   const controller = new AbortController();
   const signal = controller.signal;
   const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
   const sidebarSearch = $('sidebar-search');
-  sidebarSearch.addEventListener('click', async () => {
-    // Asked for while the page is still loading, search opens as soon as it can.
-    await loading;
-    if (signal.aborted) return;
+  sidebarSearch.addEventListener('click', () => {
     if ($('search-toggle').getAttribute('aria-expanded') !== 'true') $('search-toggle').click();
     $<HTMLInputElement>('searchbar').focus();
   }, { signal });
@@ -110,13 +97,6 @@ export function bindSearch(lang: Language): () => void {
     if ((event.target as HTMLElement)?.id === 'search-index') searchChanged();
   }, { capture: true, signal });
   $('search-wrapper').addEventListener('click', (e) => { if (e.target === e.currentTarget) $('search-toggle').click(); }, { signal });
+  loadSearcher(lang);
   return () => controller.abort();
-}
-
-/** Opens search results in `world`: the searcher prefixes their links with path_to_root. */
-export function searchIn(world: World, lang: Language) {
-  window.path_to_root = worldUrl(world, lang);
-  for (const link of document.querySelectorAll<HTMLAnchorElement>('#searchresults a')) {
-    link.href = worldUrl(world, lang, parseUrl(link.pathname).page) + link.search + link.hash;
-  }
 }

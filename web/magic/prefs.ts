@@ -12,7 +12,7 @@ export interface Bookmark {
   title: string;
 }
 export interface Prefs {
-  world?: World;
+  world?: 'magic' | 'real';
   mode?: 'pages' | 'scroll';
   language?: Language;
   positions?: Record<string, number>;
@@ -74,37 +74,12 @@ export function isLanguage(code: string | undefined): code is Language {
   return languages.some((l) => l.code === code);
 }
 
-export type World = 'magic' | 'real';
-
-/** Returns the URL of a page in an edition: the real world's pages are at mdBook's own addresses and
- * the magic world's at the same ones under /magic/. */
-export function worldUrl(world: World, lang: Language, page = ''): string {
-  return (world === 'magic' ? '/magic' : '') + editionRoot(lang) + page;
+/** Returns the real world's URL of a page in an edition, at mdBook's own address. */
+export function realUrl(lang: Language, page = 'index.html'): string {
+  return editionRoot(lang) + page;
 }
 
-/** Reads a URL path back into its world, edition and page. An address outside every edition, such as
- * the site root, has no lang. */
-export function parseUrl(pathname: string): { world: World; lang?: Language; page: string } {
-  const [first, ...rest] = pathname.slice(1).split('/');
-  const world = first === 'magic' ? 'magic' : 'real';
-  const [code, ...path] = world === 'magic' ? rest : [first, ...rest];
-  if (!isLanguage(code)) return { world, page: pathname.slice(1) };
-  return { world, lang: code, page: path.join('/') || (world === 'real' ? 'index.html' : '') };
-}
-
-/** Records an explicit choice of world: it opens with its own music, on in magic and off in real. */
-export function chooseWorld(prefs: Prefs, world: World) {
-  prefs.world = world;
-  prefs.music = world === 'magic';
-  savePrefs(prefs);
-}
-
-/** Returns whether this tab has passed the entrance; without storage it is never shown. */
-export function hasEntered(): boolean {
-  try { return !!sessionStorage.getItem('alux-entered'); } catch { return true; }
-}
-
-/** Records that this tab has passed the entrance. */
-export function enter() {
-  try { sessionStorage.setItem('alux-entered', '1'); } catch {}
+/** Returns the magic world's URL of a page in an edition. */
+export function magicUrl(lang: Language, page = ''): string {
+  return `/magic/${lang}/${page}`;
 }

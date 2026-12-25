@@ -1,10 +1,9 @@
-// A chapter in either world: the approved reader's markup (mdBook's page structure with the reader's
-// sidebar, toolbar, bound volume, folio bar, search, bookmarks and music notice), so mdBook's
-// stylesheets and reader.css apply unchanged. Both worlds are this one page: <html data-world>
-// selects their presentation. React renders it and swaps the chapter's HTML; chapter.ts binds each
-// chapter, music.ts and search.ts the visit.
+// The magic world's page for /magic/<lang>/<path>: the approved reader's markup (mdBook's page
+// structure with the reader's sidebar, toolbar, bound volume, folio bar, search, bookmarks and
+// music notice), so mdBook's stylesheets and reader.css apply unchanged. React renders it and
+// swaps the chapter's HTML; chapter.ts binds each chapter, music.ts and search.ts the visit.
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Navigate, useLocation, useNavigate } from 'react-router';
+import { Navigate, useLocation, useNavigate, useParams } from 'react-router';
 import { languages } from '../languages.ts';
 import type { Language } from '../languages.ts';
 import { chaptersOf, loadBook, partOf } from './book.ts';
@@ -12,43 +11,31 @@ import type { MagicBook } from './book.ts';
 import { bindChapter } from './chapter.ts';
 import { bindChrome, sidebarStartsVisible, setSidebar } from './chrome.ts';
 import { useEdition } from './Gateway.tsx';
-import { hostPage, LoadPage, pagePath, printing } from './host.ts';
 import { bindMusic } from './music.ts';
-import { loadPrefs, savePrefs, worldUrl } from './prefs.ts';
-import type { World } from './prefs.ts';
-import { bindSearch, markSearchTerms, searchIn } from './search.ts';
+import { isLanguage, loadPrefs, magicUrl, savePrefs } from './prefs.ts';
+import { bindSearch, markSearchTerms } from './search.ts';
 import { t as translate } from './t.ts';
 
-// Until the first chapter is shown, a real-world address opens in the world the reader last chose.
-let arriving = true;
+export function Reader() {
+  const { lang, '*': page = '' } = useParams();
+  if (!isLanguage(lang)) return <Navigate to="/" replace />;
+  if (!page) return <Navigate to={magicUrl(lang)} replace />;
+  return <Edition lang={lang} page={page} />;
+}
 
-/** Loads the edition's book and shows its page, or the page mdBook wrote here beside the book. */
-export function Reader({ world, lang, page }: { world: World; lang: Language; page: string }) {
-  const { pathname, search, hash } = useLocation();
+function Edition({ lang, page }: { lang: Language; page: string }) {
   useEdition(lang);
   const [book, setBook] = useState<MagicBook>();
   useEffect(() => {
     let live = true;
-    // Without the book's data the page still shows the chapter mdBook wrote into it.
-    void loadBook(lang).catch(() => ({ title: '', lang, items: [] })).then((b) => { if (live) setBook(b); });
+    void loadBook(lang).then((b) => { if (live) setBook(b); });
     return () => { live = false; };
   }, [lang]);
   if (!book || book.lang !== lang) return null;
-  const host = hostPage?.pathname === pagePath(pathname) ? hostPage : undefined;
-  if (chaptersOf(book).some((c) => c.path === page)) {
-    if (arriving && world === 'real') {
-      const saved = loadPrefs();
-      const to = worldUrl(saved.world ?? world, lang, page);
-      if (to !== worldUrl(world, lang, page)) return <Navigate to={to + search + hash} replace />;
-    }
-  } else if (host) world = printing ? 'real' : loadPrefs().world ?? world;
-  // The book's data is missing, and this chapter is only in its own page.
-  else if (world === 'real' && page === 'index.html') return <LoadPage />;
-  else return <Navigate to={worldUrl(world, lang, world === 'magic' ? '' : 'index.html')} replace />;
-  return <Book key={lang} world={world} lang={lang} page={page} book={book} host={host} />;
+  return <Book key={lang} lang={lang} page={page} book={book} />;
 }
 
-function Book({ world, lang, page, book, host }: { world: World; lang: Language; page: string; book: MagicBook; host: typeof hostPage }) {
+function Book({ lang, page, book }: { lang: Language; page: string; book: MagicBook }) {
   const navigate = useNavigate();
   const location = useLocation();
   const prefs = useRef(loadPrefs()).current;
@@ -58,24 +45,20 @@ function Book({ world, lang, page, book, host }: { world: World; lang: Language;
   const chapters = chaptersOf(book);
   const index = chapters.findIndex((c) => c.path === page);
   const chapter = chapters[index];
-  const prev = chapter && chapters[index - 1], next = chapter && chapters[index + 1];
+  const prev = chapters[index - 1], next = chapters[index + 1];
   const firstPart = book.items.findIndex((item) => 'part' in item);
-  const url = (path: string) => worldUrl(world, lang, path);
-  const content = useMemo(() => ({ __html: chapter?.html ?? host?.html ?? '' }), [chapter, host]);
-  const go = useRef(navigate);
-  go.current = navigate;
+  const content = useMemo(() => ({ __html: chapter?.html ?? '' }), [chapter]);
+  const go = useRef((url: string) => navigate(url));
+  go.current = (url: string) => navigate(url);
 
-  // The page's own state before first paint.
+  // The page's own state before first paint, as the approved template's head scripts set it.
   useLayoutEffect(() => {
-    document.documentElement.dataset.world = world;
-    searchIn(world, lang);
-    arriving = false;
-    if (!chapter) return;
-    prefs.world = world;
+    const html = document.documentElement;
+    html.classList.add('js');
+    html.dataset.world = 'magic';
+    html.style.setProperty('--reader-scale', String(prefs.scale ?? 1));
+    prefs.world = 'magic';
     savePrefs(prefs);
-  }, [world, lang, prefs, chapter]);
-  useLayoutEffect(() => {
-    document.documentElement.style.setProperty('--reader-scale', String(prefs.scale ?? 1));
     setSidebar(sidebarVisible);
     const controller = new AbortController();
     bindChrome(controller.signal);
@@ -83,35 +66,25 @@ function Book({ world, lang, page, book, host }: { world: World; lang: Language;
   }, [prefs, sidebarVisible]);
 
   // The visit's music and search.
-  const music = useRef<ReturnType<typeof bindMusic>>(null);
-  useEffect(() => {
-    const bound = music.current = bindMusic(lang, prefs, () => savePrefs(prefs));
-    return () => bound.dispose();
-  }, [lang, prefs]);
-  useEffect(() => { if (!printing) music.current!.enter(world); }, [world, lang, prefs]);
-  useEffect(() => {
-    if (!printing) return;
-    const images = [...document.querySelectorAll<HTMLImageElement>('main.leaves img')].map((image) => image.decode().catch(() => undefined));
-    void Promise.all([document.fonts.ready, ...images]).then(() => print());
-  }, []);
+  useEffect(() => bindMusic(lang, prefs, () => savePrefs(prefs)), [lang, prefs]);
   useEffect(() => bindSearch(lang), [lang]);
 
   // Each chapter, once React has put its HTML in place.
   useLayoutEffect(() => {
+    if (!chapter) return;
     return bindChapter({
-      world, lang, page, title: chapter?.name ?? host?.title ?? '', inBook: !!chapter, part: partOf(book, page),
-      prev: prev && worldUrl(world, lang, prev.path), next: next && worldUrl(world, lang, next.path),
-      has: (path) => chaptersOf(book).some((c) => c.path === path),
-      prefs, save: () => savePrefs(prefs), navigate: (to, options) => { void go.current(to, options); },
+      lang, page, part: partOf(book, page),
+      prev: prev && magicUrl(lang, prev.path), next: next && magicUrl(lang, next.path),
+      prefs, save: () => savePrefs(prefs), navigate: (url) => go.current(url),
     });
-  }, [chapter, host, world, lang, page, book, prefs, prev, next]);
+  }, [chapter, lang, page, book, prefs, prev, next]);
 
   // Every navigation: a search result's words are marked, and on narrow screens the sidebar, which
   // covers the page, closes.
   useEffect(() => {
-    markSearchTerms(lang);
+    markSearchTerms();
     if (document.body.clientWidth < 1080) setSidebar(false);
-  }, [lang, page, location.key]);
+  }, [page, location.key]);
 
   // The contents keep their scroll when a chapter is chosen there; otherwise the current chapter
   // is scrolled into view, as mdBook's toc.js does on each page.
@@ -128,24 +101,15 @@ function Book({ world, lang, page, book, host }: { world: World; lang: Language;
     if (box.dataset.kept) { box.scrollTop = Number(box.dataset.kept); delete box.dataset.kept; }
     else {
       // toc.js centers the chapter while the page is still parsing, before the repository link
-      // below the contents exists and with the buttons above them still in English; center it in a
-      // box of that same height.
-      const sidebar = box.parentElement!, repository = sidebar.querySelector<HTMLElement>('.sidebar-repository')!;
-      const labels = ['My bookmarks', 'Search the book'].map((english, i) => {
-        const text = sidebar.querySelector(['#bookmarks-open span', '#sidebar-search span'][i]!)!.firstChild as Text;
-        return { text, english, shown: text.data };
-      });
-      // A closed sidebar has no layout to scroll; the browser keeps the position for its opening.
-      const { display } = sidebar.style;
-      sidebar.style.display = '';
-      repository.style.display = 'none';
-      for (const { text, english } of labels) text.data = english;
+      // below the contents exists; center it in that same, taller box.
+      const repository = box.parentElement!.querySelector<HTMLElement>('.sidebar-repository');
+      if (repository) repository.style.display = 'none';
       box.querySelector('.active')?.scrollIntoView({ block: 'center' });
-      repository.style.display = '';
-      for (const { text, shown } of labels) text.data = shown;
-      sidebar.style.display = display;
+      if (repository) repository.style.display = '';
     }
   }, [page]);
+
+  if (!chapter) return <Navigate to={magicUrl(lang, 'index.html')} replace />;
 
   return (
     <>
@@ -163,7 +127,7 @@ function Book({ world, lang, page, book, host }: { world: World; lang: Language;
       <div id="body-container">
         <input type="checkbox" id="sidebar-toggle-anchor" className="hidden" defaultChecked={sidebarVisible} />
         <nav id="sidebar" className="sidebar" aria-label="Table of contents">
-          <a className="brand" href={world === 'magic' ? url('') : url('index.html#worlds')} title={t('Choose world')} aria-label={t('Choose world')}>
+          <a className="brand" href={magicUrl(lang)} title={t('Choose world')} aria-label={t('Choose world')}>
             <img className="brand-logo" src="/alux-bronze.webp" alt="" />
             <span className="brand-name">ALUX</span>
             <span className="brand-subtitle">{t('Programming')}</span>
@@ -186,7 +150,7 @@ function Book({ world, lang, page, book, host }: { world: World; lang: Language;
                 if ('part' in item) return <Fragment key={i}><li className="chapter-item expanded affix "></li><li className="part-title">{item.part}</li></Fragment>;
                 return (
                   <li key={i} className={'chapter-item expanded ' + (firstPart < 0 || i < firstPart ? 'affix ' : '')}>
-                    <a href={url(item.path)} className={item.path === page ? 'active' : undefined}>{item.name}</a>
+                    <a href={magicUrl(lang, item.path)} className={item.path === page ? 'active' : undefined}>{item.name}</a>
                   </li>
                 );
               })}
@@ -236,7 +200,7 @@ function Book({ world, lang, page, book, host }: { world: World; lang: Language;
 
               <div className="right-buttons">
                 <button id="world-toggle" className="world-link" type="button">
-                  <span id="world-toggle-label">{t(world === 'magic' ? 'Real world' : 'Magic world')}</span> <span aria-hidden="true">↗</span>
+                  <span id="world-toggle-label">{t('Real world')}</span> <span aria-hidden="true">↗</span>
                 </button>
                 <div className="theme-menu language-menu">
                   <button id="language-toggle" className="icon-button" type="button" title={t('Language')} aria-label={t('Language')} aria-haspopup="true" aria-expanded="false" aria-controls="language-list">
@@ -245,7 +209,7 @@ function Book({ world, lang, page, book, host }: { world: World; lang: Language;
                   <ul id="language-list" className="theme-popup" aria-label={t('Language')} role="menu">
                     {languages.map((l) => (
                       <li key={l.code} role="none">
-                        <a role="menuitem" className={l.code === lang ? 'theme theme-selected' : 'theme'} lang={l.code} href={worldUrl(world, l.code, page)}>{l.name}</a>
+                        <a role="menuitem" className={l.code === lang ? 'theme theme-selected' : 'theme'} lang={l.code} href={magicUrl(l.code, page)}>{l.name}</a>
                       </li>
                     ))}
                   </ul>
@@ -276,12 +240,12 @@ function Book({ world, lang, page, book, host }: { world: World; lang: Language;
 
               <nav className="nav-wrapper" aria-label="Page navigation">
                 {prev && (
-                  <a rel="prev" href={url(prev.path)} className="mobile-nav-chapters previous" title={t('Previous chapter')} aria-label={t('Previous chapter')} aria-keyshortcuts="Left">
+                  <a rel="prev" href={magicUrl(lang, prev.path)} className="mobile-nav-chapters previous" title={t('Previous chapter')} aria-label={t('Previous chapter')} aria-keyshortcuts="Left">
                     <i className="fa fa-angle-left"></i>
                   </a>
                 )}
                 {next && (
-                  <a rel="next prefetch" href={url(next.path)} className="mobile-nav-chapters next" title={t('Next chapter')} aria-label={t('Next chapter')} aria-keyshortcuts="Right">
+                  <a rel="next prefetch" href={magicUrl(lang, next.path)} className="mobile-nav-chapters next" title={t('Next chapter')} aria-label={t('Next chapter')} aria-keyshortcuts="Right">
                     <i className="fa fa-angle-right"></i>
                   </a>
                 )}
@@ -292,12 +256,12 @@ function Book({ world, lang, page, book, host }: { world: World; lang: Language;
 
           <nav className="nav-wide-wrapper" aria-label="Page navigation">
             {prev && (
-              <a rel="prev" href={url(prev.path)} className="nav-chapters previous" title={t('Previous chapter')} aria-label={t('Previous chapter')} aria-keyshortcuts="Left">
+              <a rel="prev" href={magicUrl(lang, prev.path)} className="nav-chapters previous" title={t('Previous chapter')} aria-label={t('Previous chapter')} aria-keyshortcuts="Left">
                 <i className="fa fa-angle-left"></i>
               </a>
             )}
             {next && (
-              <a rel="next prefetch" href={url(next.path)} className="nav-chapters next" title={t('Next chapter')} aria-label={t('Next chapter')} aria-keyshortcuts="Right">
+              <a rel="next prefetch" href={magicUrl(lang, next.path)} className="nav-chapters next" title={t('Next chapter')} aria-label={t('Next chapter')} aria-keyshortcuts="Right">
                 <i className="fa fa-angle-right"></i>
               </a>
             )}
@@ -329,6 +293,7 @@ function Book({ world, lang, page, book, host }: { world: World; lang: Language;
           <p className="bookmarks-empty">{t('No bookmarks yet.')}</p>
           <ul id="bookmark-list" className="bookmark-list"></ul>
         </dialog>
+        <audio id="music" src="/audio/forest-breath.mp3" loop preload="none"></audio>
 
         <section id="music-notice" data-reader-music className="music-notice" aria-live="polite" hidden>
           <div className="music-notice-heading"><p id="music-notice-hint"></p><button id="music-notice-close" type="button">×</button></div>

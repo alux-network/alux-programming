@@ -201,19 +201,6 @@ export function paperTurn(main: HTMLElement, view: () => ReaderView) {
     });
   }
 
-  /** Lays a captured spread over the book until the returned function removes it. */
-  function cover(before: HTMLElement[]): () => void {
-    const layer = document.createElement('div'), block = document.createElement('div');
-    layer.className = 'paper-fold-renderer paper-cover';
-    layer.inert = true;
-    layer.setAttribute('aria-hidden', 'true');
-    block.className = 'stf__block';
-    block.append(...before.map((sheet) => sheet.cloneNode(true)));
-    layer.append(block);
-    volume.append(layer);
-    return () => layer.remove();
-  }
-
   /** Folds between two captured spreads, keeping the actual reader unchanged until the fold settles. */
   function show(before: HTMLElement[], after: HTMLElement[], delta: number, done: (view: ReaderView) => void, onStart?: () => void, destination = view()) {
     cancel();
@@ -278,7 +265,7 @@ export function paperTurn(main: HTMLElement, view: () => ReaderView) {
     }); });
     timer = setTimeout(() => finish(token), FOLD_DURATION_MS + 400);
   }
-  return { sheets, cover, show, cancel, fontChanged() { state = transition(state, { type: 'font' }); },
+  return { sheets, show, cancel, fontChanged() { state = transition(state, { type: 'font' }); },
     measured() { measured = state.measurement; },
     get measurementPending() { return state.measurement !== measured; }, get active() { return active; } };
 }

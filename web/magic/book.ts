@@ -1,4 +1,4 @@
-// The reader's book: one edition's chapters as mdBook's pipeline produced them
+// The magic world's book: one edition's chapters as mdBook's pipeline produced them
 // (magic-book.ts), loaded from /magic/data/<lang>.json, and its reading order.
 import type { MagicItem } from '../magic-book.ts';
 import type { Language } from '../languages.ts';

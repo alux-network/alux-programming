@@ -155,7 +155,7 @@ html[data-world="magic"] .bookmark-count { color: var(--reader-muted); border-co
   font: 22px var(--reader-sans);
   cursor: pointer;
 }
-.language-picker option { color: var(--reader-ink); background: var(--reader-paper); }
+.language-picker option { color: #242424; background: #fff; }
 /* A toolbar button lights up while what it controls is on or open. */
 :is(#music-toggle, #bookmark-toggle)[aria-pressed="true"],
 :is(#theme-toggle, #language-toggle)[aria-expanded="true"],
@@ -363,10 +363,6 @@ html[data-world="magic"] main.leaves .admonition-title { color: var(--reader-mut
 /* Soft paper bends inside the binding; neither the frame nor ribbon participates. */
 .paper-fold-renderer { position: absolute; z-index: 4; pointer-events: none; overflow: visible; }
 .paper-fold-renderer[hidden] { display: none !important; }
-/* The outgoing spread while the next chapter is laid out below it. */
-.paper-cover { inset: var(--paper-trim); }
-.paper-cover > .stf__block { position: relative; display: flex; direction: ltr; width: 100%; height: 100%; }
-.paper-cover .turn-sheet { position: relative; flex: none; }
 .turn-sheet { background: var(--reader-paper); overflow: hidden; }
 :root.light .turn-sheet-content { background: linear-gradient(#f2eadc99, #f2eadc99), url('/ivory-paper.webp') center / 62.6rem 62.6rem, var(--reader-paper); }
 .turn-sheet-content { position: absolute; inset: 0; overflow: hidden; }
@@ -655,7 +651,7 @@ html[data-gateway] .gateway :is(.language, .language-picker) { color: #efe3c4; }
 }
 
 /* Search opens as a modal over the blurred page. mdBook still owns the panel and its open state
-   (the .hidden class); search.ts only closes it on a backdrop click. The real world draws it in
+   (the .hidden class); reader.ts only closes it on a backdrop click. The real world draws it in
    the mdBook theme's colors and fonts, the magic world in the book's. */
 #search-wrapper {
   --search-desk: var(--bg); --search-paper: var(--bg); --search-ink: var(--fg);
@@ -725,7 +721,6 @@ html { scrollbar-color: var(--reader-rule) transparent; }
    page's color. Everything that scrolls inside the page keeps a transparent track. */
 @supports not (-moz-appearance: none) {
   :root.light { scrollbar-color: var(--reader-rule) var(--reader-desk); }
-  :root.light[data-world="real"] { scrollbar-color: var(--reader-rule) var(--bg); }
   :root.coal { scrollbar-color: var(--reader-rule) hsl(200, 7%, 8%); }
   :root.coal body::-webkit-scrollbar-track { background: hsl(200, 7%, 8%); }
   body { scrollbar-color: var(--reader-rule) transparent; }
@@ -804,8 +799,6 @@ html[data-world="magic"] .sidebar-repository::after { background: var(--reader-p
 pre > .buttons { top: 0.8rem; right: 0.8rem; }
 pre > .buttons button { min-width: 3.6rem; min-height: 3.6rem; font-size: 2.3rem; border-radius: 0.4rem; color: var(--fg); }
 html[data-world="magic"] pre > .buttons button { color: var(--reader-ink); background: var(--reader-paper); border: 1px solid var(--reader-rule); }
-pre .tooltiptext { width: max-content; max-width: min(26rem,60vw); white-space: nowrap; overflow-wrap: normal; word-break: normal; left: auto; right: 0; top: -3.8rem; transform: none; font: 1.4rem/1.4 var(--reader-sans); }
-html[data-world="magic"] pre .tooltiptext { background: var(--reader-ink); color: var(--reader-paper); }
 
 :root:is(:lang(zh),:lang(zh-hant),:lang(ja)) .world-choice { font-family: "Noto Serif CJK SC", "Songti SC", SimSun, serif; }
 :root:lang(ko) .world-choice { font-family: "Malgun Gothic", sans-serif; }
@@ -893,10 +886,7 @@ html[data-world="magic"] main.leaves pre:has(> .result) > code { min-height:0; m
 html[data-world="magic"] main.leaves pre > code.result { max-height:calc(4lh + 1.2rem); padding-block:0.6rem; border-top:1px solid var(--reader-rule); }
 
 /* One copy acknowledgement: the button label. Native floating feedback is redundant. */
-pre > .buttons .clip-button { display:inline-flex; align-items:center; gap:0.6rem; font:1.4rem/1.4 var(--reader-sans); }
-pre > .buttons .clip-button::after { content:attr(data-copy-label); white-space:nowrap; }
 pre > .buttons .clip-button::before { content:""; display:inline-block; width:1.8rem; height:1.8rem; flex:none; background:currentColor; filter:none !important; mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='black' stroke-width='1.7' stroke-linejoin='round' d='M9 9h11v12H9zM15 9V3H4v12h5'/%3E%3C/svg%3E") center/contain no-repeat; }
-pre > .buttons .clip-button .tooltiptext { display:none !important; }
 /* mdBook draws a line in its own page color under a toolbar in place. */
 html[data-world="magic"] #menu-bar { position:sticky; top:0 !important; z-index:101; border-block-end-color:var(--reader-desk); }
 html[data-world="magic"] main.leaves .katex-display { display:inline-block; box-sizing:border-box; width:100%; max-width:100%; overflow-x:auto; overflow-y:hidden; vertical-align:top; padding-block:0.6rem; }
@@ -916,9 +906,9 @@ html[data-world="magic"] #content { overflow:visible; }
 /* Print the whole chapter as a plain document rather than the visible spread. */
 @media print {
   .volume > :is(.page-head,.page-foot,.book-corners),.volume::before,.volume::after,#content .folio-bar,main.leaves pre > .buttons,.music-notice { display:none !important; }
-  html[data-world] #content .volume { width:auto; height:auto; margin:0; padding:0; border:0; outline:0; background:none; box-shadow:none; }
-  html[data-world] #content main.leaves { columns:auto; height:auto; overflow:visible; }
-  html[data-world] main.leaves pre:has(> .buttons),html[data-world] main.leaves pre:has(> .buttons) > code,html[data-world] main.leaves .table-wrapper { max-height:none !important; height:auto !important; padding-block:0; overflow:visible; }
+  html[data-world="magic"] #content .volume { width:auto; height:auto; margin:0; padding:0; border:0; outline:0; background:none; box-shadow:none; }
+  html[data-world="magic"] #content main.leaves { columns:auto; height:auto; overflow:visible; }
+  html[data-world="magic"] main.leaves pre:has(> .buttons),html[data-world="magic"] main.leaves pre:has(> .buttons) > code,html[data-world="magic"] main.leaves .table-wrapper { max-height:none !important; height:auto !important; padding-block:0; overflow:visible; }
 }
 
 /* Restore the original low-glare neutral document surfaces independently of syntax colors. */

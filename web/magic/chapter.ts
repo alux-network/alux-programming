@@ -1,8 +1,8 @@
-// Binds one chapter to the markup Reader.tsx renders. In the magic world: paging by CSS columns,
-// soft paper folds (paper-turn.ts), the folio, turn buttons and keys, and reading mode. In both
-// worlds: text size, bookmarks, the language and theme menus, and progress. Reader.tsx calls
-// bindChapter after React renders a chapter and calls the returned function before the next one,
-// which releases every listener.
+// Binds one chapter of the magic world to the markup Reader.tsx renders: paging by CSS columns,
+// soft paper folds (paper-turn.ts), the folio, turn buttons and keys, text size, reading mode,
+// bookmarks, the language and theme menus, and progress. This is the approved reader's behavior
+// (formerly reader.ts), bound per chapter: Reader.tsx calls bindChapter after React renders a
+// chapter and calls the returned function before the next one, which releases every listener.
 //
 // State: Prefs (prefs.ts) and <html data-reading | --reader-scale | --reader-toolbar-height>, which
 // reader.css reads. A turn past either end of a chapter folds into the neighboring chapter: the
@@ -11,39 +11,30 @@ import { paperTurn } from '../paper-turn.ts';
 import type { Language } from '../languages.ts';
 import { readerName } from '../languages.ts';
 import { applyTheme, prepareCode } from './chrome.ts';
-import { pagePath, printing } from './host.ts';
-import { startMusic } from './music.ts';
-import type { Prefs, World } from './prefs.ts';
-import { adoptBookmarks, chooseWorld, editionBookmarks, parseUrl, worldUrl } from './prefs.ts';
+import type { Prefs } from './prefs.ts';
+import { adoptBookmarks, editionBookmarks, magicUrl, realUrl } from './prefs.ts';
 import { t as translate } from './t.ts';
 
 export interface ChapterContext {
-  world: World;
   lang: Language;
   // The chapter's path inside the edition, e.g. denotational-design/design.html.
   page: string;
-  // The page's name for the document title.
-  title: string;
-  // Whether the book has this page; the pages mdBook adds beside it have no neighbors or progress.
-  inBook: boolean;
   // The part the chapter belongs to, for the running heads.
   part?: string;
   prev?: string;
   next?: string;
-  // Returns whether the book has a page at a path.
-  has(page: string): boolean;
   prefs: Prefs;
   save(): void;
-  // Navigates within the app (React Router), replacing the history entry when asked.
-  navigate(url: string, options?: { replace: boolean }): void;
+  // Navigates within the app (React Router) to a /magic/ URL.
+  navigate(url: string): void;
 }
 
 // The outgoing spread of a turn into another chapter, folded away when that chapter is ready.
-let entering: { sheets: HTMLElement[]; direction: number; to: string } | undefined;
+let entering: { sheets: HTMLElement[]; direction: number } | undefined;
 
 /** Binds the chapter now in the page and returns its teardown. */
 export function bindChapter(ctx: ChapterContext): () => void {
-  const { world, lang, page, prefs, save } = ctx;
+  const { lang, page, prefs, save } = ctx;
   const controller = new AbortController();
   const signal = controller.signal;
   const observers: { disconnect(): void }[] = [];
@@ -77,14 +68,15 @@ export function bindChapter(ctx: ChapterContext): () => void {
   languageList.addEventListener('keydown', (e) => { if (e.key === 'Escape') { openLanguages(false); languageToggle.focus(); } }, { signal });
   for (const link of languageList.querySelectorAll<HTMLAnchorElement>('a[lang]')) {
     link.addEventListener('click', () => {
-      link.href = worldUrl(world, link.lang as Language, page) + location.hash;
+      link.href = magicUrl(link.lang as Language, page) + location.hash;
       prefs.language = link.lang as Language;
       save();
       openLanguages(false);
     }, { signal });
   }
 
-  document.title = page === 'index.html' ? readerName(lang) : ctx.title + ' · ' + readerName(lang);
+  const title = main.querySelector('h1')?.textContent?.trim();
+  document.title = page === 'index.html' || !title ? readerName(lang) : title + ' · ' + readerName(lang);
 
   // One day/night control; mdBook's theme list stays as the approved markup's popup.
   const themeToggle = $('theme-toggle');
@@ -135,7 +127,7 @@ export function bindChapter(ctx: ChapterContext): () => void {
   }
   // The mode changes only the presentation of this same chapter.
   html.dataset.reading = prefs.mode === 'scroll' ? 'scroll' : 'pages';
-  const paged = () => world === 'magic' && html.dataset.reading !== 'scroll';
+  const paged = () => html.dataset.reading !== 'scroll';
   function renderReadingMode() {
     const scrolling = html.dataset.reading === 'scroll';
     label($('reading-mode'), scrolling ? 'Page reading' : 'Scroll reading');
@@ -144,10 +136,7 @@ export function bindChapter(ctx: ChapterContext): () => void {
     $('reading-mode-icon').className = scrolling ? 'fa fa-book' : 'fa fa-file-text-o';
   }
   const positionKey = lang + ':' + page;
-  const address = pagePath(location.pathname);
-  // The spread this chapter was entered from stays on top until the new one is laid out.
-  const arrival = entering && new URL(entering.to, location.href).pathname === address ? entering : undefined;
-  let uncover: (() => void) | undefined;
+  const address = location.pathname;
   let fragmentPending = true;
   let restorePending = true;
   // Paging geometry, measured from the laid-out columns. A spread is one viewport of `main`: two
@@ -161,7 +150,7 @@ export function bindChapter(ctx: ChapterContext): () => void {
   let spread = 0;
   // Keep the last settled position independently of geometry that resize has already changed.
   let readingRatio = 0;
-  const currentView = () => ({ world, mode: html.dataset.reading === 'scroll' ? 'scroll' as const : 'pages' as const, chapter: location.pathname, progress: readingRatio });
+  const currentView = () => ({ world: 'magic' as const, mode: paged() ? 'pages' as const : 'scroll' as const, chapter: location.pathname, progress: readingRatio });
   const paper = paperTurn(main, currentView);
   function settleFonts() {
     // A snapshot can request a new font. Finish the visible fold before remeasuring text.
@@ -219,13 +208,13 @@ export function bindChapter(ctx: ChapterContext): () => void {
     if (!href) return;
     remember();
     entering = paged() && !matchMedia('(prefers-reduced-motion: reduce)').matches
-      ? { sheets: paper.sheets(), direction: delta, to: href } : undefined;
+      ? { sheets: paper.sheets(), direction: delta } : undefined;
     ctx.navigate(href + (delta < 0 && paged() ? '#last-page' : ''));
   }
 
   /** Turns one spread, or folds the final leaf before opening the adjacent chapter. */
   function turn(delta: number) {
-    if (paper.active || uncover) return;
+    if (paper.active) return;
     if (!paged()) { leave(delta); return; }
     fragmentPending = false;
     restorePending = false;
@@ -270,13 +259,12 @@ export function bindChapter(ctx: ChapterContext): () => void {
 
   /** Reads a scrolled chapter's progress, only while the page still shows this chapter's address. */
   function measureScroll() {
-    if (paged() || pagePath(location.pathname) !== address) return;
+    if (paged() || location.pathname !== address) return;
     readingRatio = Math.min(1, Math.max(0, scrollY / Math.max(1, document.documentElement.scrollHeight - innerHeight)));
   }
 
   /** Saves the last measured progress in the edition and chapter. */
   function store() {
-    if (!ctx.inBook) return;
     prefs.positions = { ...prefs.positions, [positionKey]: readingRatio };
     save();
   }
@@ -316,7 +304,6 @@ export function bindChapter(ctx: ChapterContext): () => void {
   settle();
   if (paged()) scrollTo(0, 0);
   else restoreScroll();
-  if (arrival && paged()) uncover = paper.cover(arrival.sheets);
   $('reading-mode').addEventListener('click', () => {
     remember();
     cancelTurn();
@@ -335,14 +322,10 @@ export function bindChapter(ctx: ChapterContext): () => void {
     else requestAnimationFrame(restoreScroll);
   }, { signal });
   $('world-toggle').addEventListener('click', () => {
-    if (printing) return;
     remember();
-    const next = world === 'magic' ? 'real' : 'magic';
-    chooseWorld(prefs, next);
-    if (next === 'magic') startMusic();
-    // Without the fragment: the other world opens at the current progress. The world is a preference,
-    // not a step in the history. A page beside the book has one address, which opens in the saved world.
-    ctx.navigate(ctx.inBook ? worldUrl(next, lang, page) : address, { replace: true });
+    prefs.world = 'real';
+    save();
+    location.assign(realUrl(lang, page) + (location.hash === '#last-page' ? '' : location.hash));
   }, { signal });
   $('page-prev').addEventListener('click', () => turn(-1), { signal });
   $('page-next').addEventListener('click', () => turn(1), { signal });
@@ -403,19 +386,16 @@ export function bindChapter(ctx: ChapterContext): () => void {
     await new Promise((resolve) => requestAnimationFrame(resolve));
     while (document.fonts.status === 'loading') await document.fonts.ready;
   };
-  const resources = Promise.all([fontsLoaded(), ...[...main.querySelectorAll<HTMLImageElement>('img')].map(image => image.decode().catch(() => undefined))]);
-  // Slow images do not hold up a turn; the chapter settles again when they arrive.
-  const patience = arrival && new Promise((resolve) => setTimeout(resolve, 1500));
-  if (patience) void resources.then(() => { if (!disposed) { paper.fontChanged(); settleFonts(); } });
   // Once the reader has moved, late images no longer pull the page back.
   let moved = false;
   for (const type of ['wheel', 'touchmove', 'keydown', 'pointerdown']) addEventListener(type, () => { moved = true; }, { capture: true, passive: true, signal });
-  void Promise.race(patience ? [resources, patience] : [resources]).then(async () => {
+  void Promise.all([fontsLoaded(), ...[...main.querySelectorAll<HTMLImageElement>('img')].map(image => image.decode().catch(() => undefined))]).then(async () => {
     if (disposed) return;
     settleFonts();
     if (!moved) restoreScroll();
     await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
     if (disposed) return;
+    const arrival = entering;
     entering = undefined;
     if (arrival && paged() && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
       const after = paper.sheets();
@@ -426,8 +406,6 @@ export function bindChapter(ctx: ChapterContext): () => void {
         paper.show(before, after, arrival.direction, () => { if (paper.measurementPending) settleFonts(); });
       }
     }
-    uncover?.();
-    uncover = undefined;
     // Names the page it belongs to: in-app navigation changes the URL before the next chapter binds.
     html.dataset.chapterReady = location.pathname;
   });
@@ -447,28 +425,26 @@ export function bindChapter(ctx: ChapterContext): () => void {
   addEventListener('hashchange', () => { fragmentPending = true; restorePending = false; settle(); }, { signal });
   addEventListener('pagehide', () => { remember(); cancelTurn(); }, { signal });
 
-  // Links to this edition's chapters stay in the app; same-page fragments stay native (hashchange);
-  // another edition loads its page (mdBook's search binds once per page), and so does a link from
-  // a page beside the book, whose <base> the app's routes do not share.
+  // Links to this edition's magic pages stay in the app; same-page fragments stay native
+  // (hashchange); another edition loads its page (mdBook's search binds once per page).
   document.addEventListener('click', (event) => {
     if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
     const link = (event.target as Element).closest<HTMLAnchorElement>('a[href]');
     if (!link || link.target || link.hasAttribute('download')) return;
     const target = new URL(link.href);
-    if (target.origin !== location.origin || !ctx.inBook) return;
-    const destination = parseUrl(target.pathname);
-    if (destination.lang !== lang || !ctx.has(destination.page)) return;
+    if (target.origin !== location.origin || !target.pathname.startsWith(magicUrl(lang))) return;
     if (link.closest('#sidebar .chapter')) {
       event.preventDefault();
       remember();
       // Choosing a chapter means its beginning, even when it is already open.
-      prefs.positions = { ...prefs.positions, [lang + ':' + destination.page]: 0 };
+      const destination = lang + ':' + target.pathname.slice(magicUrl(lang).length);
+      prefs.positions = { ...prefs.positions, [destination]: 0 };
       save();
-      if (pagePath(target.pathname) === address) {
+      if (target.pathname === location.pathname) {
         cancelTurn();
         fragmentPending = false;
         restorePending = false;
-        if (paged()) show(0);
+        show(0);
         scrollTo(0, 0);
       }
       ctx.navigate(target.pathname);
@@ -479,7 +455,7 @@ export function bindChapter(ctx: ChapterContext): () => void {
     remember();
     ctx.navigate(target.pathname + target.search + target.hash);
     // A search result in the open chapter: no page load or hashchange moves the reader there.
-    if (pagePath(target.pathname) === address && target.hash) {
+    if (target.pathname === address && target.hash) {
       fragmentPending = true;
       restorePending = false;
       settle();
@@ -530,7 +506,7 @@ export function bindChapter(ctx: ChapterContext): () => void {
     $('bookmark-list').replaceChildren(...own().map((b) => {
       const item = document.createElement('li');
       const link = document.createElement('a');
-      link.href = worldUrl(world, lang, b.page);
+      link.href = magicUrl(lang, b.page);
       link.textContent = b.title;
       link.addEventListener('click', () => dialog.close());
       const remove = document.createElement('button');
@@ -567,7 +543,6 @@ export function bindChapter(ctx: ChapterContext): () => void {
     disposed = true;
     // React has already replaced the chapter, so only the last measurement is this chapter's.
     store();
-    uncover?.();
     cancelTurn();
     controller.abort();
     observers.forEach((observer) => observer.disconnect());

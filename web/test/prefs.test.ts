@@ -1,40 +1,9 @@
-// The reader's addresses and stored preferences (web/magic/prefs.ts), without a browser.
+// Laws of the stored reader preferences (web/magic/prefs.ts), checked without a browser.
 import assert from 'node:assert/strict';
-import { afterEach, test } from 'node:test';
+import test from 'node:test';
 import { languages } from '../languages.ts';
 import type { Bookmark } from '../magic/prefs.ts';
-import { adoptBookmarks, bookmarksOf, chooseWorld, editionBookmarks, loadPrefs, parseUrl, worldUrl } from '../magic/prefs.ts';
-
-function store(value: unknown) {
-  const items = new Map([['alux-reader', JSON.stringify(value)]]);
-  globalThis.localStorage = { getItem: (key: string) => items.get(key) ?? null, setItem: (key: string, text: string) => { items.set(key, text); } } as Storage;
-}
-const native = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
-Object.defineProperty(globalThis, 'localStorage', { configurable: true, writable: true, value: undefined });
-afterEach(() => { if (native) Object.defineProperty(globalThis, 'localStorage', { ...native, configurable: true }); });
-
-test('every page address reads back as its world, edition and page', () => {
-  for (const world of ['magic', 'real'] as const) {
-    for (const { code: lang } of languages) {
-      for (const page of ['index.html', 'rust-dd/laws.html']) assert.deepEqual(parseUrl(worldUrl(world, lang, page)), { world, lang, page });
-    }
-  }
-  assert.deepEqual(parseUrl('/zh/'), { world: 'real', lang: 'zh', page: 'index.html' });
-  assert.deepEqual(parseUrl('/magic/zh/'), { world: 'magic', lang: 'zh', page: '' });
-  for (const outside of ['/', '/magic/', '/xx/index.html', '/magic/xx/index.html', '/rust-dd/laws.html']) {
-    assert.equal(parseUrl(outside).lang, undefined, outside + ' names no edition, and none is guessed');
-  }
-});
-
-test('choosing a world opens it with its own music', () => {
-  Object.defineProperty(globalThis, 'localStorage', { configurable: true, writable: true, value: undefined });
-  // Entering the real world used to store music off, which must not silence the magic world.
-  store({ world: 'real', music: false, bookmarks: [] });
-  chooseWorld(loadPrefs(), 'magic');
-  assert.deepEqual([loadPrefs().world, loadPrefs().music], ['magic', true]);
-  chooseWorld(loadPrefs(), 'real');
-  assert.deepEqual([loadPrefs().world, loadPrefs().music], ['real', false]);
-});
+import { adoptBookmarks, bookmarksOf, editionBookmarks } from '../magic/prefs.ts';
 
 type Normalize = (value: unknown) => Bookmark[];
 const [first, second] = [languages[0].code, languages[1].code];
