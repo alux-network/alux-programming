@@ -2,7 +2,7 @@
 // the approved reader's format so existing visitors keep their choices:
 // world, reading mode, text scale, music on/off, manual language, normalized progress per
 // `<lang>:<page>` and bookmarks (a page path inside the edition and its title).
-import { languages } from '../languages.ts';
+import { editionRoot, languages } from '../languages.ts';
 import type { Language } from '../languages.ts';
 
 export interface Bookmark {
@@ -50,9 +50,9 @@ export function isLanguage(code: string | undefined): code is Language {
   return languages.some((l) => l.code === code);
 }
 
-/** Returns the real world's URL of a page in an edition: mdBook serves English at the root. */
+/** Returns the real world's URL of a page in an edition, at mdBook's own address. */
 export function realUrl(lang: Language, page = 'index.html'): string {
-  return (lang === 'en' ? '/' : `/${lang}/`) + page;
+  return editionRoot(lang) + page;
 }
 
 /** Returns the magic world's URL of a page in an edition. */

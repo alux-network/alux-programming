@@ -1,8 +1,8 @@
 // The editions of the book: the single list every other part reads. The build (mdbook.ts) makes one
 // edition per entry, the reader fills its language picker from it, i18n.ts is typed by it and the
-// tests derive the expected site from it. English is the canonical source and is served at the site
-// root; every other edition lives at /<code>/ and is built from `chapter.<code>.md` translations,
-// falling back to English.
+// tests derive the expected site from it. Every edition lives at /<code>/ (editionRoot); the site root
+// is the entrance's edition chooser. English is the canonical source; every other edition is built
+// from `chapter.<code>.md` translations, falling back to English.
 //
 // Adding a language: add an entry here (`rtl: true` for right-to-left scripts), its UI labels in
 // i18n.ts, public/audio/welcome/<code>.mp3 and public/social/alux-programming-<code>.jpg. Nothing
@@ -31,6 +31,11 @@ export const languages = [
 
 // The language codes, as a union type, so a typo in a code is a type error.
 export type Language = (typeof languages)[number]['code'];
+
+/** Returns the root-absolute directory of an edition's real-world pages. */
+export function editionRoot(code: string): string {
+  return `/${code}/`;
+}
 
 /** Returns the approved browser and bookmark name, independent of content translation. */
 export function readerName(code: Language): string {

@@ -9,7 +9,7 @@ import { cp, mkdir, mkdtemp, rename, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { languages, readerName } from './languages.ts';
+import { editionRoot, languages, readerName } from './languages.ts';
 
 // The magic world's renderer; mdBook runs renderers in their destination, so the path is absolute.
 const magicRenderer = fileURLToPath(new URL('./magic-book.ts', import.meta.url)).replaceAll('\\', '/');
@@ -64,22 +64,22 @@ export async function buildBook(out = 'book/html'): Promise<void> {
   const stage = await mkdtemp(path.join(tmpdir(), 'alux-book-'));
   try {
     for (const { code } of languages) {
-      const en = code === 'en';
       await mdbook({
         // Read by localize.ts and written to <html lang> by the template.
         MDBOOK_BOOK__LANGUAGE: code,
         MDBOOK_BOOK__TITLE: readerName(code),
         MDBOOK_BUILD__BUILD_DIR: path.join(stage, code),
         // mdBook's 404 page resolves its links against site-url.
-        MDBOOK_OUTPUT__HTML__SITE_URL: en ? '/' : `/${code}/`,
+        MDBOOK_OUTPUT__HTML__SITE_URL: editionRoot(code),
         MDBOOK_OUTPUT__MAGIC__COMMAND: `node "${magicRenderer}"`,
       });
     }
     // Finish all copying before touching the live output; the final swap only renames directories.
-    await cp(path.join(stage, 'en', 'html'), assembled, { recursive: true });
-    for (const { code } of languages.slice(1)) {
+    for (const { code } of languages) {
       await cp(path.join(stage, code, 'html'), path.join(assembled, code), { recursive: true });
     }
+    // Static hosts serve /404.html for any missing address; mdBook's own resolves against site-url.
+    await cp(path.join(stage, languages[0].code, 'html', '404.html'), path.join(assembled, '404.html'));
     // The magic world reads each edition's book from /magic/data/<lang>.json.
     for (const { code } of languages) {
       await cp(path.join(stage, code, 'magic', 'book.json'), path.join(assembled, 'magic', 'data', code + '.json'));
