@@ -151,9 +151,10 @@ export function bindChapter(ctx: ChapterContext): () => void {
   let fragmentPending = true;
   let restorePending = true;
   // Paging geometry, measured from the laid-out columns. A spread is one viewport of `main`: two
-  // columns (one on narrow screens) plus the gap that follows them.
+  // columns (one on narrow screens) plus the gap that follows them. Both are fractions of a pixel in
+  // most windows; a rounded width would drift further off the columns with every spread.
   const gap = () => parseFloat(getComputedStyle(main).columnGap) || 0;
-  const step = () => main.clientWidth + gap();
+  const step = () => main.getBoundingClientRect().width + gap();
   const spreads = () => Math.max(1, Math.round((main.scrollWidth + gap()) / step()));
   const perSpread = () => (getComputedStyle(main).columnCount === '1' ? 1 : 2);
   // The spread on screen, 0-based.
@@ -189,7 +190,8 @@ export function bindChapter(ctx: ChapterContext): () => void {
   /** The spread that shows `el`. */
   function spreadOf(el: Element) {
     const box = main.getBoundingClientRect(), at = el.getBoundingClientRect();
-    return spread + Math.floor((rtl ? box.right - at.right : at.left - box.left) / step());
+    // The scroll offset lands on whole pixels, so a column may start just before its spread.
+    return spread + Math.floor(((rtl ? box.right - at.right : at.left - box.left) + 1) / step());
   }
 
   /** Cancels the visual interpreter without committing its pending destination. */

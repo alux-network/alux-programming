@@ -348,6 +348,25 @@ for (const profile of selected) {
       assert.equal(end.last, end.total, 'turning back opens the previous chapter at its end');
     });
 
+    test('the book and its page turns fit the window, with everything on the leaves', async () => {
+      await visit();
+      if (profile.options.viewport!.width < 900) return;
+      for (const viewport of [{ width: 1707, height: 792 }, { width: 1366, height: 650 }, desktop]) {
+        await page.setViewportSize(viewport);
+        await read(page, 'en/' + longChapter);
+        const at = await page.evaluate(() => ({
+          page: document.documentElement.scrollHeight,
+          type: parseFloat(getComputedStyle(document.querySelector('main.leaves')!).fontSize),
+          cut: [...document.querySelectorAll('main.leaves :is(pre,img,.table-wrapper)')].filter((block) =>
+            block.getBoundingClientRect().height > document.querySelector('main.leaves')!.clientHeight + 1).length,
+        }));
+        assert.ok(at.page <= viewport.height, `${viewport.width}x${viewport.height}: the page is ${at.page} high`);
+        const drawn = 24 * Math.min(viewport.width / 1920, viewport.height / 950);
+        assert.ok(Math.abs(at.type - Math.max(19.2, drawn)) < 0.1, `${viewport.width}x${viewport.height}: ${at.type}px type`);
+        assert.equal(at.cut, 0, 'no listing, image or table is taller than a leaf');
+      }
+    });
+
     test('arrow keys turn forward in reading direction', async () => {
       await visit();
       await read(page, 'en/' + longChapter);
@@ -476,10 +495,11 @@ for (const profile of selected) {
       const geometry = await listing.evaluate(pre => {
         const controls = pre.querySelector<HTMLElement>(':scope > .buttons')!;
         const code = pre.querySelector('code')!;
-        return { position: getComputedStyle(controls).position, inset: code.getBoundingClientRect().top - pre.getBoundingClientRect().top };
+        return { position: getComputedStyle(controls).position, clear: code.getBoundingClientRect().top + parseFloat(getComputedStyle(code).paddingTop)
+          - controls.getBoundingClientRect().bottom };
       });
       assert.equal(geometry.position, 'absolute', 'controls stay outside text flow');
-      assert.ok(geometry.inset >= 56, 'the controls have their own row and never cover code');
+      assert.ok(geometry.clear >= 0, `the controls have their own row and never cover code (${geometry.clear}px)`);
       assert.equal(await page.locator('pre:not(.playground) > .buttons .play-button').count(), 0, 'ordinary blocks cannot run');
       await page.evaluate(() => {
         Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (text: string) => { (window as any).copiedCode = text; } } });
