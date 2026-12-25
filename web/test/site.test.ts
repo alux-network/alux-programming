@@ -143,6 +143,11 @@ describe('the verifier reports', () => {
     rmSync(path.join(dir, '404.html'));
     assert.ok(verify(dir).includes('404.html: missing at the site root'));
   });
+  test('an old English address that no longer moves', () => {
+    const dir = copy();
+    rmSync(path.join(dir, chapter));
+    assert.ok(verify(dir).includes(`${chapter}: old address does not move to /en/${chapter}`));
+  });
   test('a wrong title', () => {
     const retitled = { ...english, pages: english.pages.map((p) => (p.file === chapter ? { ...p, title: 'Another title' } : p)) };
     assert.ok(verify(copy(), retitled).some((p) => p.startsWith(`en/${chapter}: title`)));
