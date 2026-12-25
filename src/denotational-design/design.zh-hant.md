@@ -1,4 +1,4 @@
-<!-- reader: {"title":"指稱設計","sourceHash":"sha256:bac0e12637b9f63a8fa1002e44ca58f04237a81e1bc18da343cf22e360a85e8e"} -->
+<!-- reader: {"title":"指稱設計","sourceHash":"sha256:17b56016d22c197b3f7aa3f1109463a8a638eea3b3763a3c21e40385bbbde990"} -->
 
 # 指稱設計 {#denotational-design}
 
@@ -20,7 +20,7 @@ Rust 中的語義驅動設計：[能力代數](../rust-dd/capability-algebras.md
 按以下順序進行：
 
 1.  選擇語義域。
-2.  確定該語義域中重要的結構。
+2.  確定該語義域中重要的[結構](#type-class-morphisms)。
 3.  選擇一組精簡的基本操作詞彙。
 4.  以組合方式派生有用操作。
 5.  陳述這些操作遵循的定律。
@@ -32,7 +32,7 @@ Rust 中的語義驅動設計：[能力代數](../rust-dd/capability-algebras.md
 
 ## 設計分支代數 {#designing-a-branch-algebra}
 
-回到分支位置。預期含義是二叉分支結構中的有限路徑。
+回到分支位置。預期含義是二叉分支結構中的有限路徑。 二叉並不特殊：它只是仍會分支的最小情形。代數只依賴方向的集合，因此方向更多時，其運算與定律保持不變；不同的只是表示。
 
 一種可能的基本代數是：
 
@@ -43,6 +43,8 @@ $$ \begin{aligned} \operatorname{root} &\colon \mathtt{()} \to \mathsf{Branch} \
 由此可得一些有用操作：
 
 $$ \begin{aligned} \operatorname{left}(b) &= \operatorname{grow}(b, \mathsf{Left}) \\ \operatorname{right}(b) &= \operatorname{grow}(b, \mathsf{Right}) \\ \operatorname{is\_ancestor}(a,b) &\iff \operatorname{path}(a,b)\ \text{is defined} \\ \operatorname{from\_path}(d_s) &= \operatorname{fold}(\operatorname{grow}, \operatorname{root}, d_s) \end{aligned} $$
+
+這裡 $d_s : \operatorname{List}(\mathsf{Direction})$ 是方向的串列，$\operatorname{fold}$ 是函數式程式設計中標準的左摺疊（Rust 中為 `Iterator::fold`）：從根開始，依序對每個方向生長一次，因此 $\operatorname{from\_path}([d_1, d_2]) = \operatorname{grow}(\operatorname{grow}(\operatorname{root}, d_1), d_2)$。
 
 這個代數沒有提到向量、整數、分數、資料庫鍵或位元組。這些選擇留待後續。
 
