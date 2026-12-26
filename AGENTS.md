@@ -20,6 +20,7 @@ Edition = Language -> Book          (localize: swap content and names, keep path
 Site    = Edition per language, rendered to pages at /<lang>/<path>.html
 Magic   = Edition -> book JSON -> React app (spreads or continuous), at /magic/<lang>/<path>
 Root    = the entrance (/): the magic app chooses the visitor's edition and offers both worlds
+Moved   = English page at /<path>.html (its address before /<lang>/) -> /en/<path>.html, fragment kept
 ```
 
 The primitives are `SUMMARY.md` with the English chapters, `languages.ts`, and the translations. Everything else is an interpretation of them:
@@ -162,7 +163,7 @@ The **📚 Extended browser tests** GitHub workflow runs only through `workflow_
 
 - `dev.test.ts`: startup waits for a complete initial edition build; a real watched edit triggers a rebuild, including Windows paths.
 - `public-assets.test.ts`: chapter-relative image paths for native print rendering, literal code preservation, exact HTML source attributes and reference images; a native preprocessor fixture checks admonitions in chapter and print pages.
-- `site.test.ts`: the built site against the editions derived from mdBook's book JSON (`book-json.ts` renderer): the root as the entrance with a root 404 page, pages, `lang`/`dir`, titles, links, assets and anchors, the magic world's book and routes, and each magic chapter's HTML equal to mdBook's page content, plus broken-copy negative tests.
+- `site.test.ts`: the built site against the editions derived from mdBook's book JSON (`book-json.ts` renderer): the root as the entrance with a root 404 page, every old English address moving to its page under /en/, pages, `lang`/`dir`, titles, links, assets and anchors, the magic world's book and routes, and each magic chapter's HTML equal to mdBook's page content, plus broken-copy negative tests.
 - `prefs.test.ts`: stored bookmarks mean one bookmark per edition and page, each edition lists only its own, with a duplicating normalizer as negative test.
 - `translations.test.ts`: each translation keeps its English chapter's code, math, link targets, media and heading levels.
 - `build.test.ts`: two complete mdBook + Vite builds are identical; a failed app bundle preserves the previous site. `mdbook.test.ts` checks directory replacement and rollback. `stpageflip-adapter.test.ts` checks the pinned dependency version without a browser; `browser/stpageflip-adapter.test.ts` checks the installed HTML engine and broken-hook counterexamples in the extended suite.

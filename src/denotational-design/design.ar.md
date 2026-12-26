@@ -1,4 +1,4 @@
-<!-- reader: {"title":"التصميم الدلالي","sourceHash":"sha256:bac0e12637b9f63a8fa1002e44ca58f04237a81e1bc18da343cf22e360a85e8e"} -->
+<!-- reader: {"title":"التصميم الدلالي","sourceHash":"sha256:17b56016d22c197b3f7aa3f1109463a8a638eea3b3763a3c21e40385bbbde990"} -->
 
 # التصميم الدلالي (Denotational Design) {#denotational-design}
 
@@ -20,7 +20,7 @@
 اتبع هذا الترتيب:
 
 1.  اختر المجال الدلالي.
-2.  حدّد البنية المهمة في ذلك المجال.
+2.  حدّد [البنية](#type-class-morphisms) المهمة في ذلك المجال.
 3.  اختر مفردات صغيرة من العمليات الأولية.
 4.  اشتق العمليات المفيدة بصورة تركيبية.
 5.  صرّح بالقوانين التي تخضع لها تلك العمليات.
@@ -32,7 +32,7 @@
 
 ## تصميم جبر للفروع {#designing-a-branch-algebra}
 
-لنعد إلى مواضع الفروع. المعنى المطلوب هو مسار منتهٍ في بنية تشعب ثنائية.
+لنعد إلى مواضع الفروع. المعنى المطلوب هو مسار منتهٍ في بنية تشعب ثنائية. الثنائي ليس حالة خاصة: إنه أصغر حالة لا تزال تتفرع. يعتمد الجبر على مجموعة الاتجاهات فقط، لذا تبقى عملياته وقوانينه كما هي مع اتجاهات أكثر؛ وتختلف التمثيلات فقط.
 
 قد يكون أحد أنواع الجبر الأولي الممكنة:
 
@@ -43,6 +43,8 @@ $$ \begin{aligned} \operatorname{root} &\colon \mathtt{()} \to \mathsf{Branch} \
 وتنبثق منه عمليات مفيدة:
 
 $$ \begin{aligned} \operatorname{left}(b) &= \operatorname{grow}(b, \mathsf{Left}) \\ \operatorname{right}(b) &= \operatorname{grow}(b, \mathsf{Right}) \\ \operatorname{is\_ancestor}(a,b) &\iff \operatorname{path}(a,b)\ \text{is defined} \\ \operatorname{from\_path}(d_s) &= \operatorname{fold}(\operatorname{grow}, \operatorname{root}, d_s) \end{aligned} $$
+
+هنا $d_s : \operatorname{List}(\mathsf{Direction})$ قائمة من الاتجاهات، و$\operatorname{fold}$ هو الطيّ الأيسر المعياري في البرمجة الدالية (`Iterator::fold` في Rust): يبدأ من الجذر وينمو مرة واحدة لكل اتجاه بالترتيب، لذا $\operatorname{from\_path}([d_1, d_2]) = \operatorname{grow}(\operatorname{grow}(\operatorname{root}, d_1), d_2)$.
 
 لا يذكر هذا الجبر متجهات أو أعدادًا صحيحة أو كسورًا أو مفاتيح قواعد بيانات أو بايتات. تأتي تلك الخيارات لاحقًا.
 

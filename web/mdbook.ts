@@ -1,11 +1,12 @@
-// Runs mdBook for every edition: English at <out>, each translation at <out>/<lang>, and each
-// edition's book for the magic world at <out>/magic/data/<lang>.json.
+// Runs mdBook for every edition: each edition's pages at <out>/<lang>, each edition's book for the
+// magic world at <out>/magic/data/<lang>.json, and at <out>/<path> a moved page for every page the
+// first edition (English) had there before editions moved under /<lang>/.
 //
 // Editions differ only in mdBook configuration, passed as MDBOOK_* environment overrides of
 // book.toml; there is no per-language book.toml and no generated source tree. The translation
 // itself happens inside mdBook, in the localize.ts preprocessor.
 import { spawn } from 'node:child_process';
-import { cp, mkdir, mkdtemp, rename, rm } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -13,6 +14,26 @@ import { editionRoot, languages, readerName } from './languages.ts';
 
 // The magic world's renderer; mdBook runs renderers in their destination, so the path is absolute.
 const magicRenderer = fileURLToPath(new URL('./magic-book.ts', import.meta.url)).replaceAll('\\', '/');
+
+/** Returns the page left at a first-edition page's old address `file`: it moves the visitor to the
+ * page under the edition's root, keeping the query and fragment. */
+export function movedPage(file: string): string {
+  const target = editionRoot(languages[0].code) + file;
+  // The script keeps the #fragment, which a refresh drops; the refresh serves visitors without scripts.
+  return `<!DOCTYPE html>
+<html lang="${languages[0].code}">
+<head>
+<meta charset="UTF-8">
+<title>${target}</title>
+<link rel="canonical" href="${target}">
+<meta name="robots" content="noindex">
+<meta http-equiv="refresh" content="0; url=${target}">
+<script>location.replace(${JSON.stringify(target)} + location.search + location.hash)</script>
+</head>
+<body><a href="${target}">${target}</a></body>
+</html>
+`;
+}
 
 /** Runs `mdbook build` in the repository root with `env` overriding book.toml (MDBOOK_A__B = a.b). */
 export function mdbook(env: Record<string, string> = {}): Promise<void> {
@@ -80,6 +101,15 @@ export async function buildBook(out = 'book/html'): Promise<void> {
     }
     // Static hosts serve /404.html for any missing address; mdBook's own resolves against site-url.
     await cp(path.join(stage, languages[0].code, 'html', '404.html'), path.join(assembled, '404.html'));
+    // Links shared before editions moved under /<lang>/ named the first edition's pages at the root.
+    // The root index.html is the entrance and the root 404.html stays mdBook's.
+    const first = path.join(stage, languages[0].code, 'html');
+    for (const entry of await readdir(first, { recursive: true, withFileTypes: true })) {
+      const file = path.relative(first, path.join(entry.parentPath, entry.name)).replaceAll('\\', '/');
+      if (!entry.isFile() || !file.endsWith('.html') || file === 'index.html' || file === '404.html') continue;
+      await mkdir(path.dirname(path.join(assembled, file)), { recursive: true });
+      await writeFile(path.join(assembled, file), movedPage(file));
+    }
     // The magic world reads each edition's book from /magic/data/<lang>.json.
     for (const { code } of languages) {
       await cp(path.join(stage, code, 'magic', 'book.json'), path.join(assembled, 'magic', 'data', code + '.json'));

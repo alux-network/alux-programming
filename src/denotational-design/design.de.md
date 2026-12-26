@@ -1,4 +1,4 @@
-<!-- reader: {"title":"Denotational Design","sourceHash":"sha256:bac0e12637b9f63a8fa1002e44ca58f04237a81e1bc18da343cf22e360a85e8e"} -->
+<!-- reader: {"title":"Denotational Design","sourceHash":"sha256:17b56016d22c197b3f7aa3f1109463a8a638eea3b3763a3c21e40385bbbde990"} -->
 
 # Denotational Design {#denotational-design}
 
@@ -20,7 +20,7 @@ Die Methode wurde von [Conal Elliott](http://conal.net/) entwickelt und benannt.
 Gehe in dieser Reihenfolge vor:
 
 1.  Den semantischen Bereich wählen.
-2.  Die relevante Struktur in diesem Bereich bestimmen.
+2.  Die relevante [Struktur](#type-class-morphisms) in diesem Bereich bestimmen.
 3.  Ein kleines Vokabular primitiver Operationen wählen.
 4.  Nützliche Operationen kompositional ableiten.
 5.  Die Gesetze formulieren, denen diese Operationen folgen.
@@ -32,7 +32,7 @@ Ein repräsentationsorientierter Entwurf beginnt häufig bei Schritt 6 und versu
 
 ## Eine Verzweigungsalgebra entwerfen {#designing-a-branch-algebra}
 
-Kehren wir zu Verzweigungspositionen zurück. Die gewünschte Bedeutung ist ein endlicher Pfad in einer binären Verzweigungsstruktur.
+Kehren wir zu Verzweigungspositionen zurück. Die gewünschte Bedeutung ist ein endlicher Pfad in einer binären Verzweigungsstruktur. Binär ist kein Sonderfall: Es ist der kleinste Fall, der noch verzweigt. Die Algebra hängt nur von der Menge der Richtungen ab, daher bleiben ihre Operationen und Gesetze bei mehr Richtungen gleich; nur die Repräsentationen unterscheiden sich.
 
 Eine mögliche primitive Algebra lautet:
 
@@ -43,6 +43,8 @@ Der partielle Pfeil $\rightharpoonup$ bedeutet, dass die Pfadbeobachtung nur exi
 Daraus ergeben sich nützliche Operationen:
 
 $$ \begin{aligned} \operatorname{left}(b) &= \operatorname{grow}(b, \mathsf{Left}) \\ \operatorname{right}(b) &= \operatorname{grow}(b, \mathsf{Right}) \\ \operatorname{is\_ancestor}(a,b) &\iff \operatorname{path}(a,b)\ \text{is defined} \\ \operatorname{from\_path}(d_s) &= \operatorname{fold}(\operatorname{grow}, \operatorname{root}, d_s) \end{aligned} $$
+
+Hier ist $d_s : \operatorname{List}(\mathsf{Direction})$ eine Liste von Richtungen, und $\operatorname{fold}$ ist der übliche Linksfold der funktionalen Programmierung (`Iterator::fold` in Rust): Er beginnt bei der Wurzel und wächst einmal pro Richtung, der Reihe nach, also $\operatorname{from\_path}([d_1, d_2]) = \operatorname{grow}(\operatorname{grow}(\operatorname{root}, d_1), d_2)$.
 
 Diese Algebra erwähnt weder Vektoren noch Ganzzahlen, Brüche, Datenbankschlüssel oder Bytes. Diese Entscheidungen folgen später.
 

@@ -1,4 +1,4 @@
-<!-- reader: {"title":"Diseño denotacional","sourceHash":"sha256:bac0e12637b9f63a8fa1002e44ca58f04237a81e1bc18da343cf22e360a85e8e"} -->
+<!-- reader: {"title":"Diseño denotacional","sourceHash":"sha256:17b56016d22c197b3f7aa3f1109463a8a638eea3b3763a3c21e40385bbbde990"} -->
 
 # Diseño denotacional {#denotational-design}
 
@@ -20,7 +20,7 @@ La metodología fue desarrollada y nombrada por [Conal Elliott](http://conal.net
 Sigue este orden:
 
 1.  Elige el dominio semántico.
-2.  Identifica la estructura importante en ese dominio.
+2.  Identifica la [estructura](#type-class-morphisms) importante en ese dominio.
 3.  Elige un vocabulario reducido de operaciones primitivas.
 4.  Deriva operaciones útiles de forma composicional.
 5.  Enuncia las leyes que cumplen esas operaciones.
@@ -32,7 +32,7 @@ El diseño centrado en la representación suele empezar en el paso 6 e intenta r
 
 ## Diseñar un álgebra de ramificación {#designing-a-branch-algebra}
 
-Volvamos a las posiciones de ramificación. El significado deseado es un camino finito en una estructura de ramificación binaria.
+Volvamos a las posiciones de ramificación. El significado deseado es un camino finito en una estructura de ramificación binaria. Lo binario no es especial: es el caso más pequeño que aún se ramifica. El álgebra solo depende del conjunto de direcciones, así que con más direcciones sus operaciones y leyes siguen iguales; solo cambian las representaciones.
 
 Un posible álgebra primitiva es:
 
@@ -43,6 +43,8 @@ La flecha parcial $\rightharpoonup$ significa que la observación del camino sol
 De ahí se derivan operaciones útiles:
 
 $$ \begin{aligned} \operatorname{left}(b) &= \operatorname{grow}(b, \mathsf{Left}) \\ \operatorname{right}(b) &= \operatorname{grow}(b, \mathsf{Right}) \\ \operatorname{is\_ancestor}(a,b) &\iff \operatorname{path}(a,b)\ \text{is defined} \\ \operatorname{from\_path}(d_s) &= \operatorname{fold}(\operatorname{grow}, \operatorname{root}, d_s) \end{aligned} $$
+
+Aquí $d_s : \operatorname{List}(\mathsf{Direction})$ es una lista de direcciones, y $\operatorname{fold}$ es el pliegue por la izquierda estándar de la programación funcional (`Iterator::fold` en Rust): empieza en la raíz y crece una vez por cada dirección, en orden, así que $\operatorname{from\_path}([d_1, d_2]) = \operatorname{grow}(\operatorname{grow}(\operatorname{root}, d_1), d_2)$.
 
 Este álgebra no menciona vectores, enteros, fracciones, claves de base de datos ni bytes. Esas decisiones vienen después.
 

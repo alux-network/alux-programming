@@ -13,7 +13,7 @@ import { parseFragment, serialize } from 'parse5';
 import type { MagicItem } from '../magic-book.ts';
 import type { Language } from '../languages.ts';
 import { editionRoot, languages, readerName } from '../languages.ts';
-import { mdbook } from '../mdbook.ts';
+import { mdbook, movedPage } from '../mdbook.ts';
 
 interface Chapter {
   name: string;
@@ -106,6 +106,13 @@ export function verifySite(root: string, editions: Edition[]): string[] {
     readFileSync(path.join(root, 'index.html'), 'utf8') !== readFileSync(app, 'utf8'))
     problems.push('index.html: the site root is not the entrance (the magic app page)');
   if (!existsSync(path.join(root, '404.html'))) problems.push('404.html: missing at the site root');
+  // Every first-edition page but the entrance and 404 keeps its address from before /<lang>/.
+  const first = editions.find((e) => e.lang === languages[0].code);
+  for (const file of new Set([...(first?.pages ?? []).map((p) => p.file), ...bookPages])) {
+    if (file === 'index.html' || file === '404.html') continue;
+    const old = path.join(root, file);
+    if (!existsSync(old) || readFileSync(old, 'utf8') !== movedPage(file)) problems.push(`${file}: old address does not move to ${editionRoot(languages[0].code)}${file}`);
+  }
   const ids = new Map<string, Set<string>>();
   const idsOf = (file: string) => {
     let found = ids.get(file);

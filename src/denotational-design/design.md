@@ -18,7 +18,7 @@ The methodology was developed and named by [Conal Elliott](http://conal.net/). I
 Use this order:
 
 1. Choose the semantic domain.
-2. Identify the structure that matters in that domain.
+2. Identify the [structure](#type-class-morphisms) that matters in that domain.
 3. Choose a small vocabulary of primitive operations.
 4. Derive useful operations compositionally.
 5. State the laws those operations obey.
@@ -30,7 +30,7 @@ Representation-first design commonly starts at step 6 and attempts to reconstruc
 
 ## Designing a branch algebra
 
-Return to branch positions. The desired meaning is a finite path in a binary branching structure.
+Return to branch positions. The desired meaning is a finite path in a binary branching structure. Binary is not special: it is the smallest case that still branches. The algebra depends only on the set of directions, so with more directions its operations and laws stay the same; only representations differ.
 
 One possible primitive algebra is:
 
@@ -54,6 +54,8 @@ $$
 \operatorname{from\_path}(d_s) &= \operatorname{fold}(\operatorname{grow}, \operatorname{root}, d_s)
 \end{aligned}
 $$
+
+Here $d_s : \operatorname{List}(\mathsf{Direction})$ is a list of directions, and $\operatorname{fold}$ is the standard left fold of functional programming (`Iterator::fold` in Rust): it starts at the root and grows once per direction, in order, so $\operatorname{from\_path}([d_1, d_2]) = \operatorname{grow}(\operatorname{grow}(\operatorname{root}, d_1), d_2)$.
 
 This algebra does not mention vectors, integers, fractions, database keys, or bytes. Those choices come later.
 

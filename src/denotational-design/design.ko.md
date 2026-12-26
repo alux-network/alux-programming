@@ -1,4 +1,4 @@
-<!-- reader: {"title":"표시적 설계","sourceHash":"sha256:bac0e12637b9f63a8fa1002e44ca58f04237a81e1bc18da343cf22e360a85e8e"} -->
+<!-- reader: {"title":"표시적 설계","sourceHash":"sha256:17b56016d22c197b3f7aa3f1109463a8a638eea3b3763a3c21e40385bbbde990"} -->
 
 # 표시적 설계 {#denotational-design}
 
@@ -20,7 +20,7 @@ Rust에서 의미로 설계하기: [케이퍼빌리티 대수](../rust-dd/capabi
 다음 순서를 따르세요:
 
 1.  의미론적 영역을 선택합니다.
-2.  그 영역에서 중요한 구조를 파악합니다.
+2.  그 영역에서 중요한 [구조](#type-class-morphisms)를 파악합니다.
 3.  기본 연산의 어휘를 작게 선택합니다.
 4.  유용한 연산을 합성적으로 도출합니다.
 5.  그 연산이 따르는 법칙을 명시합니다.
@@ -32,7 +32,7 @@ Rust에서 의미로 설계하기: [케이퍼빌리티 대수](../rust-dd/capabi
 
 ## 분기 대수 설계 {#designing-a-branch-algebra}
 
-분기 위치로 돌아가 봅시다. 원하는 의미는 이진 분기 구조 안의 유한한 경로입니다.
+분기 위치로 돌아가 봅시다. 원하는 의미는 이진 분기 구조 안의 유한한 경로입니다. 이진은 특별하지 않습니다. 여전히 분기하는 가장 작은 경우일 뿐입니다. 대수는 방향의 집합에만 의존하므로 방향이 더 많아도 연산과 법칙은 그대로이고, 표현만 달라집니다.
 
 가능한 기본 대수의 한 예는 다음과 같습니다:
 
@@ -43,6 +43,8 @@ $$ \begin{aligned} \operatorname{root} &\colon \mathtt{()} \to \mathsf{Branch} \
 여기서 유용한 연산을 도출할 수 있습니다:
 
 $$ \begin{aligned} \operatorname{left}(b) &= \operatorname{grow}(b, \mathsf{Left}) \\ \operatorname{right}(b) &= \operatorname{grow}(b, \mathsf{Right}) \\ \operatorname{is\_ancestor}(a,b) &\iff \operatorname{path}(a,b)\ \text{is defined} \\ \operatorname{from\_path}(d_s) &= \operatorname{fold}(\operatorname{grow}, \operatorname{root}, d_s) \end{aligned} $$
+
+여기서 $d_s : \operatorname{List}(\mathsf{Direction})$ 는 방향의 리스트이고, $\operatorname{fold}$ 는 함수형 프로그래밍의 표준 왼쪽 접기(Rust에서는 `Iterator::fold`)입니다. 루트에서 시작해 방향마다 순서대로 한 번씩 성장하므로 $\operatorname{from\_path}([d_1, d_2]) = \operatorname{grow}(\operatorname{grow}(\operatorname{root}, d_1), d_2)$ 입니다.
 
 이 대수는 벡터, 정수, 분수, 데이터베이스 키, 바이트를 언급하지 않습니다. 그런 선택은 나중에 합니다.
 

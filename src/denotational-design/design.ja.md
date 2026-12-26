@@ -1,4 +1,4 @@
-<!-- reader: {"title":"Denotational Design","sourceHash":"sha256:bac0e12637b9f63a8fa1002e44ca58f04237a81e1bc18da343cf22e360a85e8e"} -->
+<!-- reader: {"title":"Denotational Design","sourceHash":"sha256:17b56016d22c197b3f7aa3f1109463a8a638eea3b3763a3c21e40385bbbde990"} -->
 
 # Denotational Design {#denotational-design}
 
@@ -20,7 +20,7 @@ Denotational Designとは、単純で合成可能かつ実装に依存しない�
 次の順序で進めます。
 
 1.  意味論的領域を選ぶ。
-2.  その領域で重要な構造を特定する。
+2.  その領域で重要な[構造](#type-class-morphisms)を特定する。
 3.  基本操作の小さな語彙を選ぶ。
 4.  有用な操作を合成的に導出する。
 5.  それらの操作が従う法則を述べる。
@@ -32,7 +32,7 @@ Denotational Designとは、単純で合成可能かつ実装に依存しない�
 
 ## 分岐代数を設計する {#designing-a-branch-algebra}
 
-分岐位置に戻りましょう。求める意味は、二分岐構造における有限経路です。
+分岐位置に戻りましょう。求める意味は、二分岐構造における有限経路です。 二分岐は特別ではありません。分岐する最小の場合にすぎません。代数は方向の集合だけに依存するので、方向が増えても演算と法則は変わらず、異なるのは表現だけです。
 
 基本代数の一例は次のとおりです。
 
@@ -43,6 +43,8 @@ $$ \begin{aligned} \operatorname{root} &\colon \mathtt{()} \to \mathsf{Branch} \
 ここから有用な操作を導けます。
 
 $$ \begin{aligned} \operatorname{left}(b) &= \operatorname{grow}(b, \mathsf{Left}) \\ \operatorname{right}(b) &= \operatorname{grow}(b, \mathsf{Right}) \\ \operatorname{is\_ancestor}(a,b) &\iff \operatorname{path}(a,b)\ \text{is defined} \\ \operatorname{from\_path}(d_s) &= \operatorname{fold}(\operatorname{grow}, \operatorname{root}, d_s) \end{aligned} $$
+
+ここで $d_s : \operatorname{List}(\mathsf{Direction})$ は方向のリストであり、$\operatorname{fold}$ は関数型プログラミングにおける標準的な左畳み込み（Rust では `Iterator::fold`）です。根から始めて、方向ごとに順に一度ずつ成長させるので、$\operatorname{from\_path}([d_1, d_2]) = \operatorname{grow}(\operatorname{grow}(\operatorname{root}, d_1), d_2)$ となります。
 
 この代数は、ベクトル、整数、分数、データベースキー、バイト列に言及しません。そうした選択は後で行います。
 

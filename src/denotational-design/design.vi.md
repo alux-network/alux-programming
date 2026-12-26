@@ -1,4 +1,4 @@
-<!-- reader: {"title":"Thiết kế theo ngữ nghĩa","sourceHash":"sha256:bac0e12637b9f63a8fa1002e44ca58f04237a81e1bc18da343cf22e360a85e8e"} -->
+<!-- reader: {"title":"Thiết kế theo ngữ nghĩa","sourceHash":"sha256:17b56016d22c197b3f7aa3f1109463a8a638eea3b3763a3c21e40385bbbde990"} -->
 
 # Thiết kế theo ngữ nghĩa {#denotational-design}
 
@@ -20,7 +20,7 @@ Phương pháp này do [Conal Elliott](http://conal.net/) phát triển và đ�
 Thực hiện theo thứ tự này:
 
 1.  Chọn miền ngữ nghĩa.
-2.  Xác định cấu trúc quan trọng trong miền đó.
+2.  Xác định [cấu trúc](#type-class-morphisms) quan trọng trong miền đó.
 3.  Chọn tập từ vựng nhỏ gồm các phép toán nguyên thủy.
 4.  Suy ra các phép toán hữu ích bằng tính hợp thành.
 5.  Phát biểu các định luật mà những phép toán đó tuân theo.
@@ -32,7 +32,7 @@ Thiết kế ưu tiên biểu diễn thường bắt đầu ở bước 6 rồi 
 
 ## Thiết kế đại số nhánh {#designing-a-branch-algebra}
 
-Hãy quay lại các vị trí nhánh. Ý nghĩa mong muốn là một đường đi hữu hạn trong cấu trúc phân nhánh nhị phân.
+Hãy quay lại các vị trí nhánh. Ý nghĩa mong muốn là một đường đi hữu hạn trong cấu trúc phân nhánh nhị phân. Nhị phân không có gì đặc biệt: đó là trường hợp nhỏ nhất vẫn còn phân nhánh. Đại số chỉ phụ thuộc vào tập các hướng, nên với nhiều hướng hơn, các phép toán và luật của nó vẫn giữ nguyên; chỉ các biểu diễn là khác.
 
 Một đại số nguyên thủy có thể là:
 
@@ -43,6 +43,8 @@ $$ \begin{aligned} \operatorname{root} &\colon \mathtt{()} \to \mathsf{Branch} \
 Từ đó có các phép toán hữu ích:
 
 $$ \begin{aligned} \operatorname{left}(b) &= \operatorname{grow}(b, \mathsf{Left}) \\ \operatorname{right}(b) &= \operatorname{grow}(b, \mathsf{Right}) \\ \operatorname{is\_ancestor}(a,b) &\iff \operatorname{path}(a,b)\ \text{is defined} \\ \operatorname{from\_path}(d_s) &= \operatorname{fold}(\operatorname{grow}, \operatorname{root}, d_s) \end{aligned} $$
+
+Ở đây $d_s : \operatorname{List}(\mathsf{Direction})$ là một danh sách hướng, và $\operatorname{fold}$ là phép gập trái chuẩn của lập trình hàm (`Iterator::fold` trong Rust): nó bắt đầu từ gốc và phát triển một lần cho mỗi hướng, theo thứ tự, nên $\operatorname{from\_path}([d_1, d_2]) = \operatorname{grow}(\operatorname{grow}(\operatorname{root}, d_1), d_2)$.
 
 Đại số này không nhắc đến vectơ, số nguyên, phân số, khóa cơ sở dữ liệu hay byte. Những lựa chọn đó được quyết định sau.
 
