@@ -41,8 +41,8 @@ export function sidebarStartsVisible(): boolean {
   try { return (localStorage.getItem('mdbook-sidebar') || 'visible') === 'visible'; } catch { return true; }
 }
 
-/** Shows or hides the sidebar as mdBook's toggle does, remembering the choice. */
-export function setSidebar(visible: boolean) {
+/** Shows or hides the sidebar as mdBook's toggle does, remembering a choice the reader made. */
+export function setSidebar(visible: boolean, chosen = false) {
   const sidebar = document.getElementById('sidebar');
   document.documentElement.classList.toggle('sidebar-visible', visible);
   const anchor = document.getElementById('sidebar-toggle-anchor') as HTMLInputElement | null;
@@ -51,7 +51,7 @@ export function setSidebar(visible: boolean) {
   sidebar?.setAttribute('aria-hidden', String(!visible));
   if (sidebar && visible) sidebar.style.display = '';
   for (const link of document.querySelectorAll('#sidebar a')) link.setAttribute('tabIndex', visible ? '0' : '-1');
-  try { localStorage.setItem('mdbook-sidebar', visible ? 'visible' : 'hidden'); } catch {}
+  if (chosen) try { localStorage.setItem('mdbook-sidebar', visible ? 'visible' : 'hidden'); } catch {}
 }
 
 /** Binds the sidebar toggle, swipe gestures and the keyboard help; returns nothing (page lifetime). */
@@ -64,7 +64,7 @@ export function bindChrome(signal: AbortSignal) {
   document.getElementById('sidebar-toggle')!.addEventListener('click', () => {
     if (!anchor.checked) { sidebar.style.display = ''; void sidebar.offsetHeight; }
   }, { signal });
-  anchor.addEventListener('change', () => setSidebar(anchor.checked), { signal });
+  anchor.addEventListener('change', () => setSidebar(anchor.checked, true), { signal });
 
   let firstContact: { x: number; time: number } | null = null;
   document.addEventListener('touchstart', (e) => { firstContact = { x: e.touches[0]!.clientX, time: Date.now() }; }, { passive: true, signal });
@@ -72,8 +72,8 @@ export function bindChrome(signal: AbortSignal) {
     if (!firstContact) return;
     const x = e.touches[0]!.clientX, dx = x - firstContact.x, dt = Date.now() - firstContact.time;
     if (dt < 250 && Math.abs(dx) >= 150) {
-      if (dx >= 0 && firstContact.x < Math.min(document.body.clientWidth * 0.25, 300)) setSidebar(true);
-      else if (dx < 0 && x < 300) setSidebar(false);
+      if (dx >= 0 && firstContact.x < Math.min(document.body.clientWidth * 0.25, 300)) setSidebar(true, true);
+      else if (dx < 0 && x < 300) setSidebar(false, true);
       firstContact = null;
     }
   }, { passive: true, signal });
@@ -100,37 +100,6 @@ export function bindChrome(signal: AbortSignal) {
 
 /** Highlights a chapter's code and binds mdBook-style copy and Rust playground controls. */
 export function prepareCode(main: HTMLElement, lang: Language, signal: AbortSignal) {
-  const notice = document.createElement('div');
-  notice.className = 'code-copy-notice';
-  notice.setAttribute('role', 'status');
-  let reset: ReturnType<typeof setTimeout>;
-  let noticeButton: HTMLElement | undefined;
-  /** Keeps visible feedback attached to its button as click-induced scrolling settles. */
-  function placeCopyNotice() {
-    if (!notice.isConnected || !noticeButton) return;
-    const anchor = noticeButton.getBoundingClientRect();
-    if (!noticeButton.isConnected || anchor.bottom <= 0 || anchor.top >= innerHeight) {
-      notice.remove();
-      return;
-    }
-    const { width, height } = notice.getBoundingClientRect();
-    notice.style.left = Math.max(8, Math.min(innerWidth - width - 8, anchor.right - width)) + 'px';
-    notice.style.top = Math.max(8, Math.min(innerHeight - height - 8, anchor.top - height - 8)) + 'px';
-  }
-  /** Shows copy feedback outside the clipped columns and above the book's frame. */
-  function showCopyNotice(button: HTMLElement, message: string) {
-    if (signal.aborted) return;
-    clearTimeout(reset);
-    notice.textContent = message;
-    noticeButton = button;
-    document.body.append(notice);
-    placeCopyNotice();
-    reset = setTimeout(() => notice.remove(), 1800);
-  }
-  // Browser scrolling after a click must not erase the acknowledgement before it can be read.
-  addEventListener('scroll', placeCopyNotice, { capture: true, passive: true, signal });
-  addEventListener('resize', placeCopyNotice, { signal });
-  signal.addEventListener('abort', () => { clearTimeout(reset); notice.remove(); }, { once: true });
   const codes = [...main.querySelectorAll('code')].filter((code) => !code.parentElement!.classList.contains('header'));
   if (typeof hljs !== 'undefined') {
     hljs.configure({ tabReplace: '    ', languages: [] });
@@ -153,11 +122,19 @@ export function prepareCode(main: HTMLElement, lang: Language, signal: AbortSign
     button.type = 'button';
     button.title = action;
     button.setAttribute('aria-label', action);
+    button.dataset.copyLabel = action;
+    let reset: ReturnType<typeof setTimeout>;
+    // reader.css draws the label, so the button itself acknowledges the copy.
+    const acknowledge = (message: string) => {
+      button.dataset.copyLabel = message;
+      clearTimeout(reset);
+      reset = setTimeout(() => { button.dataset.copyLabel = action; }, 1800);
+    };
     buttons.insertBefore(button, buttons.firstChild);
     button.addEventListener('click', () => {
       // mdBook copies the code's text without hidden lines.
       const text = [...code.childNodes].filter((n) => !(n instanceof Element && n.classList.contains('boring'))).map((n) => n.textContent).join('');
-      navigator.clipboard.writeText(text).then(() => showCopyNotice(button, success), () => showCopyNotice(button, failure));
+      navigator.clipboard.writeText(text).then(() => acknowledge(success), () => acknowledge(failure));
     }, { signal });
     if (pre.classList.contains('playground') && !code.classList.contains('no_run')) {
       const run = document.createElement('button');
@@ -176,10 +153,7 @@ async function runRust(pre: HTMLElement, code: Element, button: HTMLButtonElemen
   let result = pre.querySelector<HTMLElement>(':scope > .result');
   if (!result) {
     // Keep the listing's footprint while output arrives, so surrounding columns do not repaginate.
-    const height = pre.getBoundingClientRect().height;
-    const leaf = pre.closest<HTMLElement>('main.leaves')!;
-    pre.style.setProperty('--code-run-height', height >= leaf.clientHeight - 2
-      ? 'var(--leaf-height)' : `min(${height}px,var(--leaf-height))`);
+    pre.style.setProperty('--code-run-height', `min(${pre.getBoundingClientRect().height}px,var(--leaf-height))`);
     result = document.createElement('code');
     result.className = 'result hljs language-bash';
     result.setAttribute('role', 'status');

@@ -92,6 +92,8 @@ for (const profile of selected) {
     async function visit(country = 'US') {
       context = await browser.newContext(profile.options);
       await context.route('https://api.country.is/**', (route) => route.fulfill({ json: { country } }));
+      // Embedded videos are not under test, and their own scripts log errors.
+      await context.route('https://www.youtube.com/**', (route) => route.fulfill({ contentType: 'text/html', body: '' }));
       await context.addInitScript(() => {
         const plays: string[] = [];
         (window as any).plays = plays;
@@ -113,12 +115,47 @@ for (const profile of selected) {
     }
     const plays = () => page.evaluate(() => (window as any).plays as string[]);
 
-    test('/magic/ opens the entrance of the visitor country edition', async () => {
+    test('/magic/ returns to the root, the entrance of the visitor country edition', async () => {
       await visit('DE');
       await page.goto(base + '/magic/');
-      await page.waitForURL(base + '/magic/de/');
-      assert.equal(await page.locator('[data-world="magic"] strong').innerText(), uiStrings.de!['Magic world']);
-      assert.equal(await page.evaluate(() => document.documentElement.lang), 'de');
+      await page.waitForURL(base + '/');
+      await page.waitForFunction(() => document.documentElement.lang === 'de');
+      assert.equal(await page.locator('.world-choice.magic strong').innerText(), uiStrings.de!['Magic world']);
+      await page.locator('.language-picker').selectOption('ja');
+      await page.waitForFunction(() => document.documentElement.lang === 'ja');
+      assert.equal(page.url(), base + '/', 'another edition keeps the entrance at the root');
+    });
+
+    /** Opens an entrance, lets a reader touch it, and returns every sound that started or would start by itself. */
+    async function soundBeforeChoice(entrance: string) {
+      await page.goto(base + entrance);
+      await page.locator('#gateway').waitFor();
+      await page.mouse.click(5, 5);
+      await page.keyboard.press('Shift');
+      await settled(page);
+      return [...await plays(), ...await page.locator('audio[autoplay]').evaluateAll((audios) => audios.map((audio) => (audio as HTMLAudioElement).src))];
+    }
+
+    test('no sound starts before the magic world is chosen', async () => {
+      await visit();
+      for (const entrance of ['/', '/magic/en/']) {
+        assert.deepEqual(await soundBeforeChoice(entrance), [], entrance + ' is silent');
+        await page.locator('.world-choice.real').click();
+        await page.waitForURL(base + '/en/index.html');
+        await page.mouse.click(5, 5);
+        assert.deepEqual(await plays(), [], 'so is the real world');
+      }
+      assert.deepEqual(await soundBeforeChoice('/'), []);
+      await page.locator('.world-choice.magic').click();
+      await page.waitForURL(base + '/magic/en/index.html');
+      await chapterReady(page);
+      assert.deepEqual([...new Set(await plays())], [base + '/audio/forest-breath.mp3'], 'the choice starts the music, and never the welcome');
+    });
+
+    test('the silence check reports a welcome that starts with the first interaction', async () => {
+      await visit();
+      await context.addInitScript(() => addEventListener('pointerdown', () => { void document.querySelector<HTMLAudioElement>('#welcome-audio')?.play(); }));
+      assert.deepEqual(await soundBeforeChoice('/magic/en/'), [base + '/audio/welcome/en.mp3']);
     });
 
     test('the entrance plays the welcome only when asked and enters either world', async () => {
@@ -138,7 +175,7 @@ for (const profile of selected) {
 
       await page.goto(base + '/magic/en/');
       await page.locator('[data-world="real"]').click();
-      await page.waitForURL(base + '/index.html');
+      await page.waitForURL(base + '/en/index.html');
       assert.equal(await page.locator('.menu-title a').getAttribute('href'), '/magic/en/', 'the real title leads back to the entrance');
     });
 
@@ -174,6 +211,25 @@ for (const profile of selected) {
       await chapterReady(page);
       const end = await folio(page);
       assert.equal(end.last, end.total, 'turning back opens the previous chapter at its end');
+    });
+
+    test('the book and its page turns fit the window, with everything on the leaves', async () => {
+      await visit();
+      if (profile.options.viewport!.width < 900) return;
+      for (const viewport of [{ width: 1707, height: 792 }, { width: 1366, height: 650 }, desktop]) {
+        await page.setViewportSize(viewport);
+        await read(page, 'en/' + longChapter);
+        const at = await page.evaluate(() => ({
+          page: document.documentElement.scrollHeight,
+          type: parseFloat(getComputedStyle(document.querySelector('main.leaves')!).fontSize),
+          cut: [...document.querySelectorAll('main.leaves :is(pre,img,.table-wrapper)')].filter((block) =>
+            block.getBoundingClientRect().height > document.querySelector('main.leaves')!.clientHeight + 1).length,
+        }));
+        assert.ok(at.page <= viewport.height, `${viewport.width}x${viewport.height}: the page is ${at.page} high`);
+        const drawn = 24 * Math.min(viewport.width / 1920, viewport.height / 950);
+        assert.ok(Math.abs(at.type - Math.max(19.2, drawn)) < 0.1, `${viewport.width}x${viewport.height}: ${at.type}px type`);
+        assert.equal(at.cut, 0, 'no listing, image or table is taller than a leaf');
+      }
     });
 
     test('arrow keys turn forward in reading direction', async () => {
@@ -285,7 +341,7 @@ for (const profile of selected) {
       assert.ok(await page.locator('main.leaves .katex').count() > 0);
     });
 
-    test('code controls float above listings and Rust examples run without copying their output', async () => {
+    test('code keeps its labeled copy row and Rust examples run without copying their output', async () => {
       await visit();
       const example = chapters.find(c => readFileSync('src/' + c.file.replace(/\.html$/, '.md'), 'utf8').includes('enum Free<A>'))!;
       const requests: { code: string; edition: string; version: string }[] = [];
@@ -304,10 +360,11 @@ for (const profile of selected) {
       const geometry = await listing.evaluate(pre => {
         const controls = pre.querySelector<HTMLElement>(':scope > .buttons')!;
         const code = pre.querySelector('code')!;
-        return { position: getComputedStyle(controls).position, inset: code.getBoundingClientRect().top - pre.getBoundingClientRect().top };
+        return { position: getComputedStyle(controls).position, clear: code.getBoundingClientRect().top + parseFloat(getComputedStyle(code).paddingTop)
+          - controls.getBoundingClientRect().bottom };
       });
       assert.equal(geometry.position, 'absolute', 'controls stay outside text flow');
-      assert.ok(geometry.inset < 10, 'no reserved toolbar row above the code');
+      assert.ok(geometry.clear >= 0, `the controls have their own row and never cover code (${geometry.clear}px)`);
       assert.equal(await page.locator('pre:not(.playground) > .buttons .play-button').count(), 0, 'ordinary blocks cannot run');
       await page.evaluate(() => {
         Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (text: string) => { (window as any).copiedCode = text; } } });
@@ -319,18 +376,9 @@ for (const profile of selected) {
       await listing.hover();
       await listing.locator('.clip-button').click();
       assert.equal(await page.evaluate(() => (window as any).copiedCode), source, 'copy excludes execution results');
-      await page.evaluate(() => dispatchEvent(new Event('scroll')));
-      const notice = page.locator('body > .code-copy-notice');
-      await notice.waitFor();
-      assert.equal(await notice.textContent(), 'Copied');
-      const feedback = await notice.evaluate(node => {
-        const box = node.getBoundingClientRect();
-        return { position: getComputedStyle(node).position, layer: Number(getComputedStyle(node).zIndex),
-          frame: parseInt(getComputedStyle(document.querySelector('.volume')!).zIndex) || 0,
-          top: box.top, bottom: box.bottom, viewport: innerHeight };
-      });
-      assert.ok(feedback.position === 'fixed' && feedback.layer > feedback.frame && feedback.top >= 0 && feedback.bottom <= feedback.viewport,
-        'feedback escapes the clipped chapter and stays within the viewport: ' + JSON.stringify(feedback));
+      await page.waitForFunction(() => document.querySelector<HTMLElement>('pre.playground .clip-button')!.dataset.copyLabel === 'Copied');
+      assert.notEqual(await listing.locator('.clip-button').evaluate((button) => getComputedStyle(button, '::after').content), 'none', 'the button itself shows the acknowledgement');
+      await page.waitForFunction(() => document.querySelector<HTMLElement>('pre.playground .clip-button')!.dataset.copyLabel === 'Copy code');
       response = '';
       await listing.locator('.play-button').click();
       await page.waitForFunction(() => document.querySelector('pre.playground > .result')?.textContent === 'No output');
@@ -340,7 +388,7 @@ for (const profile of selected) {
       await page.waitForFunction(() => document.querySelector('pre.playground > .result')?.textContent?.startsWith('Playground Communication:'));
     });
 
-    test('long paged listings fill a leaf and keep their height when code runs', async () => {
+    test('long paged listings leave room for prose and keep their height when code runs', async () => {
       await visit();
       const example = chapters.find(c => readFileSync('src/' + c.file.replace(/\.html$/, '.md'), 'utf8').includes('enum Free<A>'))!;
       let complete!: () => void;
@@ -354,10 +402,11 @@ for (const profile of selected) {
       await settled(page);
       const listing = page.locator('pre.playground').first();
       const before = await listing.evaluate(pre => ({ height: pre.getBoundingClientRect().height, leaf: pre.closest('main')!.clientHeight }));
-      assert.ok(Math.abs(before.height - before.leaf) <= 2, 'a long listing fills the whole leaf, rather than the previous 70% cap');
+      const wide = profile.options.viewport!.width >= 900;
+      assert.ok(wide ? Math.abs(before.height - before.leaf * .7) <= 2 : before.height < before.leaf, 'a long listing keeps the approved height: ' + JSON.stringify(before));
       await listing.locator('.play-button').evaluate((button: HTMLButtonElement) => button.click());
       assert.ok(Math.abs(await listing.evaluate(pre => pre.getBoundingClientRect().height) - before.height) <= 2, 'pending execution keeps the listing height');
-      assert.ok(await listing.locator(':scope > .result').evaluate(result => result.clientHeight < result.parentElement!.clientHeight * .2), 'a one-line status does not reserve a fixed share of the listing');
+      assert.ok(await listing.locator(':scope > .result').evaluate(result => result.clientHeight < result.parentElement!.clientHeight * .25), 'a one-line status does not reserve a fixed share of the listing');
       complete();
       await page.waitForFunction(() => document.querySelector('pre.playground > .result')?.textContent?.startsWith('stack:'));
       assert.ok(Math.abs(await listing.evaluate(pre => pre.getBoundingClientRect().height) - before.height) <= 2, 'long output scrolls within the original footprint');
@@ -382,6 +431,74 @@ for (const profile of selected) {
         // stemmed matches, whose chapter may not contain the literal query).
         if ((await page.locator('main.leaves').innerText()).toLocaleLowerCase().includes(query)) await page.locator('main.leaves mark').first().waitFor();
       }
+    });
+
+    for (const reading of ['pages', 'scroll']) {
+      test(`a search result in the open chapter moves to its heading (${reading})`, async () => {
+        await visit();
+        await read(page, 'en/' + longChapter);
+        if (reading === 'scroll') { await page.click('#reading-mode'); await settled(page); }
+        await page.keyboard.press('Control+k');
+        await page.fill('#searchbar', 'denotational');
+        await page.locator('#searchresults li').first().waitFor();
+        const result = await page.locator('#searchresults a').evaluateAll((links) => links.findIndex((link) => {
+          const { pathname, hash } = link as HTMLAnchorElement;
+          const heading = pathname === location.pathname && hash && document.getElementById(decodeURIComponent(hash.slice(1)));
+          if (!heading) return false;
+          const box = heading.getBoundingClientRect(), view = document.querySelector('main.leaves')!.getBoundingClientRect();
+          return box.left > view.right || box.top > 2 * innerHeight;
+        }));
+        assert.ok(result >= 0, 'the open chapter has a result further on');
+        await page.locator('#searchresults a').nth(result).click();
+        await page.waitForFunction((paged) => {
+          const box = document.getElementById(decodeURIComponent(location.hash.slice(1)))?.getBoundingClientRect();
+          const view = document.querySelector('main.leaves')!.getBoundingClientRect();
+          return box && box.left >= view.left - 1 && box.right <= view.right + 1 && (paged || box.top > -2 && box.top < innerHeight);
+        }, reading === 'pages');
+      });
+    }
+
+    test('returning to a scrolled chapter restores its progress', async () => {
+      await visit();
+      await read(page, 'en/' + longChapter);
+      await page.click('#reading-mode');
+      await settled(page);
+      const position = await page.evaluate(() => { (document.activeElement as HTMLElement).blur(); scrollTo(0, 2000); return scrollY; });
+      await page.waitForFunction(() => scrollY > 0);
+      await settled(page);
+      await page.keyboard.press('ArrowRight');
+      await page.waitForURL(`${base}/magic/en/${chapters[chapters.findIndex((c) => c.file === longChapter) + 1]!.file}`);
+      await chapterReady(page);
+      assert.equal(await page.evaluate(() => scrollY), 0, 'a new chapter opens at its beginning');
+      await page.goBack();
+      await page.waitForURL(`${base}/magic/en/${longChapter}`);
+      await chapterReady(page);
+      const restored = await page.evaluate(() => scrollY);
+      assert.ok(Math.abs(restored - position) < 60, `${restored} for ${position}`);
+    });
+
+    test('a narrow first visit leaves the contents open on wide screens', async () => {
+      await visit();
+      await page.setViewportSize({ width: 700, height: 900 });
+      await read(page, 'en/' + longChapter);
+      assert.equal(await page.locator('#sidebar-toggle').getAttribute('aria-expanded'), 'false');
+      await page.setViewportSize(desktop);
+      await read(page, 'en/' + longChapter);
+      assert.equal(await page.locator('#sidebar-toggle').getAttribute('aria-expanded'), 'true');
+      await page.click('#sidebar-toggle');
+      await read(page, 'en/' + longChapter);
+      assert.equal(await page.locator('#sidebar-toggle').getAttribute('aria-expanded'), 'false', "the reader's own choice is kept");
+    });
+
+    test('printing shows the whole chapter', async () => {
+      await visit();
+      await read(page, 'en/' + longChapter);
+      await page.emulateMedia({ media: 'print' });
+      assert.ok(await page.locator('main.leaves').evaluate((main) => {
+        const box = main.getBoundingClientRect(), last = main.lastElementChild!.getBoundingClientRect();
+        return getComputedStyle(main).overflowY === 'visible' && box.height > 2 * innerHeight && last.bottom <= box.bottom + 40 && last.left < box.right;
+      }), 'one continuous document');
+      assert.ok(!await page.locator('#menu-bar').isVisible() && !await page.locator('.folio-bar').isVisible());
     });
 
     test('bookmarks keep a chapter position across visits', async () => {
@@ -424,7 +541,7 @@ for (const profile of selected) {
         assert.equal(await page.locator('#music-toggle').getAttribute('aria-pressed'), String(enabled));
         await page.goto(base + '/magic/en/');
         await page.locator('[data-world="real"]').click();
-        await page.waitForURL(base + '/index.html');
+        await page.waitForURL(base + '/en/index.html');
         assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('alux-reader')!).music), enabled, 'real entry preserves the music preference');
         await page.goto(base + '/magic/en/');
         await page.locator('[data-world="magic"]').click();

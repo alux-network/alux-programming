@@ -136,12 +136,14 @@ export function bindChapter(ctx: ChapterContext): () => void {
     $('reading-mode-icon').className = scrolling ? 'fa fa-book' : 'fa fa-file-text-o';
   }
   const positionKey = lang + ':' + page;
+  const address = location.pathname;
   let fragmentPending = true;
   let restorePending = true;
   // Paging geometry, measured from the laid-out columns. A spread is one viewport of `main`: two
-  // columns (one on narrow screens) plus the gap that follows them.
+  // columns (one on narrow screens) plus the gap that follows them. Both are fractions of a pixel in
+  // most windows; a rounded width would drift further off the columns with every spread.
   const gap = () => parseFloat(getComputedStyle(main).columnGap) || 0;
-  const step = () => main.clientWidth + gap();
+  const step = () => main.getBoundingClientRect().width + gap();
   const spreads = () => Math.max(1, Math.round((main.scrollWidth + gap()) / step()));
   const perSpread = () => (getComputedStyle(main).columnCount === '1' ? 1 : 2);
   // The spread on screen, 0-based.
@@ -177,7 +179,8 @@ export function bindChapter(ctx: ChapterContext): () => void {
   /** The spread that shows `el`. */
   function spreadOf(el: Element) {
     const box = main.getBoundingClientRect(), at = el.getBoundingClientRect();
-    return spread + Math.floor((rtl ? box.right - at.right : at.left - box.left) / step());
+    // The scroll offset lands on whole pixels, so a column may start just before its spread.
+    return spread + Math.floor(((rtl ? box.right - at.right : at.left - box.left) + 1) / step());
   }
 
   /** Cancels the visual interpreter without committing its pending destination. */
@@ -254,17 +257,32 @@ export function bindChapter(ctx: ChapterContext): () => void {
     }
   }
 
-  /** Saves normalized progress in the edition and chapter before navigation or mode changes. */
-  function remember() {
-    const ratio = paged() ? readingRatio
-      : scrollY / Math.max(1, document.documentElement.scrollHeight - innerHeight);
-    prefs.positions = { ...prefs.positions, [positionKey]: Math.min(1, Math.max(0, ratio)) };
+  /** Reads a scrolled chapter's progress, only while the page still shows this chapter's address. */
+  function measureScroll() {
+    if (paged() || location.pathname !== address) return;
+    readingRatio = Math.min(1, Math.max(0, scrollY / Math.max(1, document.documentElement.scrollHeight - innerHeight)));
+  }
+
+  /** Saves the last measured progress in the edition and chapter. */
+  function store() {
+    prefs.positions = { ...prefs.positions, [positionKey]: readingRatio };
     save();
   }
 
-  /** Restores scroll progress after the chapter's layout resources have settled. */
+  /** Saves the current progress before navigation or mode changes. */
+  function remember() {
+    measureScroll();
+    store();
+  }
+
+  /** Restores a scrolled chapter's fragment or progress as its layout resources settle. */
   function restoreScroll() {
-    if (disposed || paged() || (fragmentPending && location.hash)) return;
+    if (disposed || paged()) return;
+    if (fragmentPending && location.hash) {
+      // An in-app navigation does not scroll to its fragment as a page load does.
+      try { document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView(); } catch {}
+      return;
+    }
     scrollTo(0, (prefs.positions?.[positionKey] ?? 0) *
       Math.max(0, document.documentElement.scrollHeight - innerHeight));
   }
@@ -282,8 +300,10 @@ export function bindChapter(ctx: ChapterContext): () => void {
   resetTextFlow();
   main.scrollLeft = 0;
   spread = 0;
+  readingRatio = prefs.positions?.[positionKey] ?? 0;
   settle();
   if (paged()) scrollTo(0, 0);
+  else restoreScroll();
   $('reading-mode').addEventListener('click', () => {
     remember();
     cancelTurn();
@@ -366,10 +386,13 @@ export function bindChapter(ctx: ChapterContext): () => void {
     await new Promise((resolve) => requestAnimationFrame(resolve));
     while (document.fonts.status === 'loading') await document.fonts.ready;
   };
+  // Once the reader has moved, late images no longer pull the page back.
+  let moved = false;
+  for (const type of ['wheel', 'touchmove', 'keydown', 'pointerdown']) addEventListener(type, () => { moved = true; }, { capture: true, passive: true, signal });
   void Promise.all([fontsLoaded(), ...[...main.querySelectorAll<HTMLImageElement>('img')].map(image => image.decode().catch(() => undefined))]).then(async () => {
     if (disposed) return;
     settleFonts();
-    restoreScroll();
+    if (!moved) restoreScroll();
     await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
     if (disposed) return;
     const arrival = entering;
@@ -390,7 +413,7 @@ export function bindChapter(ctx: ChapterContext): () => void {
   // Fonts loaded later (math, UI) can change pagination without resizing the column viewport.
   document.fonts.addEventListener('loadingdone', () => { paper.fontChanged(); settleFonts(); }, { signal });
   addEventListener('resize', settle, { signal });
-  addEventListener('scroll', () => { if (paper.active) settle(); }, { passive: true, signal });
+  addEventListener('scroll', () => { if (paper.active) settle(); measureScroll(); }, { passive: true, signal });
   let observedWidth = main.clientWidth, observedHeight = main.clientHeight;
   const resize = new ResizeObserver(() => {
     const changed = observedWidth !== main.clientWidth || observedHeight !== main.clientHeight;
@@ -431,6 +454,13 @@ export function bindChapter(ctx: ChapterContext): () => void {
     event.preventDefault();
     remember();
     ctx.navigate(target.pathname + target.search + target.hash);
+    // A search result in the open chapter: no page load or hashchange moves the reader there.
+    if (target.pathname === address && target.hash) {
+      fragmentPending = true;
+      restorePending = false;
+      settle();
+      restoreScroll();
+    }
   }, { signal });
 
   // Capture phase: arrows turn a page, not the whole chapter.
@@ -511,7 +541,8 @@ export function bindChapter(ctx: ChapterContext): () => void {
 
   return () => {
     disposed = true;
-    remember();
+    // React has already replaced the chapter, so only the last measurement is this chapter's.
+    store();
     cancelTurn();
     controller.abort();
     observers.forEach((observer) => observer.disconnect());
