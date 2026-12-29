@@ -10,6 +10,7 @@ import { chaptersOf, loadBook, partOf } from './book.ts';
 import type { MagicBook } from './book.ts';
 import { bindChapter } from './chapter.ts';
 import { bindChrome, sidebarStartsVisible, setSidebar } from './chrome.ts';
+import { copyrightYear } from './copyright.ts';
 import { useEdition } from './Gateway.tsx';
 import { bindMusic } from './music.ts';
 import { isLanguage, loadPrefs, magicUrl, savePrefs } from './prefs.ts';
@@ -236,8 +237,7 @@ function Book({ lang, page, book }: { lang: Language; page: string; book: MagicB
                 <button id="page-next" className="page-turn" type="button">
                   <span id="page-next-label">{t('Next page')}</span> <i className="fa fa-long-arrow-right" aria-hidden="true"></i>
                 </button>
-                {/* The year only moves forward, whatever a wrong device clock says. */}
-                <span className="copyright" dir="ltr">© {Math.max(2026, new Date().getFullYear())} ALUX Foundation</span>
+                <span className="copyright" dir="ltr">© {copyrightYear(new Date())} ALUX Foundation</span>
               </div>
 
               <nav className="nav-wrapper" aria-label="Page navigation">
