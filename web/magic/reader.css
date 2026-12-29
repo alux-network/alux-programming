@@ -334,6 +334,7 @@ html[data-world="magic"] main.leaves .admonition {
 html[data-world="magic"] main.leaves .admonition-title { color: var(--reader-muted); break-after: avoid; }
 
 .folio-bar {
+  position: relative;
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
@@ -344,6 +345,8 @@ html[data-world="magic"] main.leaves .admonition-title { color: var(--reader-mut
   color: var(--reader-ink);
 }
 .folio-center { display: flex; flex-direction: column; align-items: center; gap: 0.4rem; }
+/* In the bar's bottom padding, so the book keeps the height it is given. */
+.copyright { position: absolute; inset-inline: 0; bottom: 0.2rem; font: 1.4rem/1.4 var(--mono-font); text-align: center; color: var(--reader-muted); pointer-events: none; }
 .folio-book { font: 2.4rem var(--reader-serif); color: var(--reader-muted); }
 .folio { font: 2rem/1.5 var(--mono-font); letter-spacing: 0.025em; color: var(--reader-muted); }
 .page-turn {
